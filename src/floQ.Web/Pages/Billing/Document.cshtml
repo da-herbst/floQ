@@ -29,10 +29,13 @@
             <div class="panel-head">
                 <div>
                     <div class="panel-title">Empfänger</div>
-                    <div class="panel-sub">Direkt eintippen — der Beleg ist autark, kein Kundenstamm nötig.</div>
+                    <div class="panel-sub">Aus dem Kundenstamm wählen oder direkt eintippen — die Daten am Beleg gelten, spätere Kundenänderungen wirken nicht zurück.</div>
                 </div>
             </div>
             <div class="form-grid" style="margin-top:24px" id="recipientForm">
+                <div class="field span-2 select-wrap" id="customerPickField"><label>Aus Kundenstamm</label>
+                    <select id="fCustomer"><option value="">— kein Kunde verknüpft —</option></select>
+                </div>
                 <div class="field span-2"><label>Name *</label><input id="fRecipientName" /></div>
                 <div class="field span-2"><label>Adresse</label><input id="fRecipientAddress" /></div>
                 <div class="field"><label>PLZ</label><input id="fRecipientZip" /></div>
@@ -40,6 +43,10 @@
                 <div class="field"><label>Land (ISO-2)</label><input id="fRecipientCountry" maxlength="2" placeholder="AT" /></div>
                 <div class="field"><label>UID</label><input id="fRecipientUid" placeholder="ATU…" /></div>
                 <div class="field span-2"><label>E-Mail</label><input id="fRecipientEmail" type="email" /></div>
+            </div>
+            <div class="entries-foot">
+                <button class="btn-text" type="button" id="btnSaveAsCustomer" hidden>Als Kunde speichern</button>
+                <a class="btn-text" href="/Customers">Kunden verwalten</a>
             </div>
         </div>
 

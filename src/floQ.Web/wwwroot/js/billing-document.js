@@ -256,6 +256,50 @@
         return entries.length ? entries[entries.length - 1].vatRate : 20;
     }
 
+    // ── Empfänger aus dem Kundenstamm ───────────────────────────────────
+    // Der Kunde ist nur „Adressbuch": Auswahl übernimmt seine Daten in den
+    // Empfänger-Snapshot des Belegs, der danach frei änderbar bleibt.
+    const RECIPIENT_FROM_CUSTOMER = {
+        fRecipientName: 'name', fRecipientAddress: 'address', fRecipientZip: 'zip', fRecipientCity: 'city',
+        fRecipientCountry: 'countryCode', fRecipientUid: 'vatId', fRecipientEmail: 'email',
+    };
+
+    async function loadCustomers() {
+        customers = await floqApi.get('/api/v1/customers');
+        renderCustomerOptions();
+    }
+
+    function renderCustomerOptions() {
+        const select = $('fCustomer');
+        const current = draft ? draft.customerId : null;
+        const options = [h('option', { value: '' }, '— kein Kunde verknüpft —')];
+        customers.forEach(c => options.push(h('option', { value: c.id, selected: c.id === current ? 'selected' : null },
+            [c.name, c.city].filter(Boolean).join(' · '))));
+        hFill(select, options);
+        $('btnSaveAsCustomer').hidden = !draft || !!current;
+    }
+
+    $('fCustomer').addEventListener('change', () => {
+        const id = Number($('fCustomer').value) || null;
+        draft.customerId = id;
+        const c = customers.find(x => x.id === id);
+        if (c) Object.entries(RECIPIENT_FROM_CUSTOMER).forEach(([field, key]) => { $(field).value = c[key] || ''; });
+        $('btnSaveAsCustomer').hidden = !!id;
+    });
+
+    $('btnSaveAsCustomer').addEventListener('click', async () => {
+        try {
+            const c = await floqApi.post('/api/v1/customers', {
+                name: val('fRecipientName') || '', address: val('fRecipientAddress'), zip: val('fRecipientZip'),
+                city: val('fRecipientCity'), countryCode: val('fRecipientCountry'), vatId: val('fRecipientUid'),
+                email: val('fRecipientEmail'), phone: null, note: null,
+            });
+            draft.customerId = c.id;
+            await loadCustomers();
+            floqToast(`${c.name} als Kunde gespeichert.`);
+        } catch (e) { floqToast(e.message, true); }
+    });
+
     // ── Laden ───────────────────────────────────────────────────────────
     async function load() {
         detail = await floqApi.get(`/api/v1/documents/${docId}`);
@@ -275,6 +319,10 @@
         if (isDraft()) {
             draft = await floqApi.get(`/api/v1/documents/${docId}/draft`);
             fillForm();
+            // Kundenwahl nur bei Angebot/Rechnung — Folgebelege erben den Empfänger des Originals.
+            $('customerPickField').hidden = ![1, 2].includes(detail.type);
+            if ([1, 2].includes(detail.type)) await loadCustomers();
+            else $('btnSaveAsCustomer').hidden = true;
             try {
                 const peek = await floqApi.get(`/api/v1/documents/peek-number/${detail.type}`);
                 $('docSub').textContent = `Entwurf — Nummer beim Abschluss: ${peek.number}`;
@@ -288,6 +336,7 @@
                 });
                 $('btnAddEntry').hidden = true;
                 $('btnAddDocReduction').hidden = true;
+                $('customerPickField').hidden = true;
             }
         }
 

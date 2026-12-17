@@ -243,8 +243,9 @@ public interface IDocumentEngine
     IQueryable<Document> DocumentsQuery { get; }
 
     // ── Anlegen ──────────────────────────────────────────────────────
-    /// <summary>Leeren Draft anlegen (nummernlos — Belegnummer erst beim Abschluss).</summary>
-    Task<DocumentResult> CreateDraftAsync(DocumentType type, Guid userId, CancellationToken ct = default);
+    /// <summary>Leeren Draft anlegen (nummernlos — Belegnummer erst beim Abschluss).
+    /// Mit <paramref name="customerId"/> wird der Empfänger aus dem Kundenstamm übernommen.</summary>
+    Task<DocumentResult> CreateDraftAsync(DocumentType type, Guid userId, int? customerId = null, CancellationToken ct = default);
     /// <summary>Stornorechnungs-Draft aus einer Rechnung (gespiegelte Positionen, negativer Betrag).</summary>
     Task<DocumentResult> CreateCancellationFromInvoiceAsync(int originalInvoiceId, Guid userId, CancellationToken ct = default);
     /// <summary>Gutschrift-Draft aus einer Rechnung (kopierte Positionen).</summary>

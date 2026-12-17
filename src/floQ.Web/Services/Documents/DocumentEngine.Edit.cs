@@ -27,6 +27,9 @@ public sealed partial class DocumentEngine
             return DocumentResult.Fail("Nur Entwürfe können bearbeitet werden.");
         if (GetDocumentType(doc) != draft.Type)
             return DocumentResult.Fail("Belegtyp stimmt nicht mit dem gespeicherten Beleg überein.");
+        // Kunden-Verknüpfung nur auf einen Kunden dieses Mandanten (der FK allein kennt keinen Tenant).
+        if (draft.CustomerId.HasValue && !await _db.Customers.AnyAsync(c => c.Id == draft.CustomerId.Value, ct))
+            return DocumentResult.Fail("Kunde nicht gefunden.");
 
         // Gemeinsame Felder. Die Belegnummer wird bewusst NICHT übernommen —
         // sie wird ausschließlich beim Abschluss gezogen.

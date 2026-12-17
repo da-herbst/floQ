@@ -146,8 +146,13 @@ public sealed partial class DocumentEngine(
     // Anlegen
     // ══════════════════════════════════════════════════════════════════
 
-    public async Task<DocumentResult> CreateDraftAsync(DocumentType type, Guid userId, CancellationToken ct = default)
+    public async Task<DocumentResult> CreateDraftAsync(DocumentType type, Guid userId, int? customerId = null, CancellationToken ct = default)
     {
+        if (customerId.HasValue && type is not (DocumentType.Quote or DocumentType.Invoice))
+            return DocumentResult.Fail("Ein Kunde kann nur bei Angebot und Rechnung vorgegeben werden.");
+        if (customerId.HasValue && !await _db.Customers.AnyAsync(c => c.Id == customerId.Value && !c.IsArchived, ct))
+            return DocumentResult.Fail("Kunde nicht gefunden.");
+
         // Entwürfe sind nummernlos. Die Belegnummer wird erst beim Abschluss
         // gezogen (FinalizeAsync) — so erzeugt ein gelöschter Entwurf keine Lücke
         // in der fortlaufenden Nummernfolge (§11 UStG).
@@ -179,6 +184,12 @@ public sealed partial class DocumentEngine(
             .FirstOrDefaultAsync(ct);
         if (isSmallBusiness)
             document.ReverseChargeMode = ReverseChargeMode.SmallBusiness;
+
+        if (customerId.HasValue)
+        {
+            document.CustomerId = customerId;
+            await FillRecipientFromCustomerAsync(document, customerId.Value, ct);
+        }
 
         _db.Documents.Add(document);
         await _db.SaveChangesAsync(ct);
@@ -331,7 +342,7 @@ public sealed partial class DocumentEngine(
 
         var srcDraft = await BuildDraftDtoAsync(src, ct);
 
-        var created = await CreateDraftAsync(targetType, userId, ct);
+        var created = await CreateDraftAsync(targetType, userId, ct: ct);
         if (!created.Success) return created;
 
         // Auf den neuen Beleg ummünzen: neuer Typ, neue (leere) Nummer,

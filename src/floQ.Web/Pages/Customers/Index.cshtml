@@ -1,0 +1,69 @@
+@page
+@model floQ.Web.Pages.Customers.IndexModel
+@{
+    Layout = "_LayoutApp";
+    ViewData["Title"] = "Kunden";
+    ViewData["NavActive"] = "customers";
+}
+
+<div class="page-head">
+    <div>
+        <div class="page-title">Kunden</div>
+        <div class="page-sub">Adressbuch für deine Belege — beim Beleg wählen, Empfänger wird übernommen.</div>
+    </div>
+    <button class="btn btn-primary" id="btnNewCustomer">+&nbsp;&nbsp;Neuer Kunde</button>
+</div>
+
+<div class="two-col">
+    <div>
+        <div class="field" style="margin-bottom:8px"><input id="customerSearch" placeholder="Suchen — Name, Ort, UID, E-Mail" /></div>
+        <div class="ent-list topline" id="customerList">
+            <div class="ent-empty">Lädt …</div>
+        </div>
+    </div>
+
+    <aside>
+        <div class="sb-heading">Anzeige</div>
+        <div class="filter-list" id="archivePills"></div>
+
+        <div class="sb-heading" style="margin-top:28px">Ergebnis</div>
+        <div class="meta-list">
+            <div class="meta-row"><span>Kunden</span><span class="meta-value" id="sumCustomers">0</span></div>
+        </div>
+    </aside>
+</div>
+
+@* ── Modal: Kunde anlegen / bearbeiten ── *@
+<div class="modal-scrim" id="customerModal" hidden>
+    <div class="modal">
+        <div class="modal-header">
+            <div class="modal-eyebrow" id="customerEyebrow">Neuer Kunde</div>
+            <div class="modal-title" id="customerTitle">Kunde anlegen</div>
+        </div>
+        <div class="modal-body">
+            <div class="form-grid">
+                <div class="field span-2"><label>Name / Firma *</label><input id="cName" /></div>
+                <div class="field span-2"><label>Adresse</label><input id="cAddress" /></div>
+                <div class="field"><label>PLZ</label><input id="cZip" /></div>
+                <div class="field"><label>Ort</label><input id="cCity" /></div>
+                <div class="field"><label>Land (ISO-2)</label><input id="cCountryCode" maxlength="2" placeholder="AT" /></div>
+                <div class="field"><label>UID</label><input id="cVatId" placeholder="ATU…" /></div>
+                <div class="field"><label>E-Mail (Versand)</label><input id="cEmail" type="email" /></div>
+                <div class="field"><label>Telefon</label><input id="cPhone" /></div>
+                <div class="field span-2"><label>Notiz</label><textarea id="cNote" rows="2"></textarea></div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-text" type="button" id="btnCustomerArchive" hidden>Archivieren</button>
+            <button class="btn-text" type="button" id="btnCustomerDelete" hidden>Löschen</button>
+            <button class="btn-text" type="button" data-modal-close>Abbrechen</button>
+            <button class="btn btn-secondary" type="button" id="btnCustomerInvoice" hidden>Neue Rechnung</button>
+            <button class="btn btn-primary" type="button" id="btnCustomerSave">Speichern</button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/api.js" asp-append-version="true"></script>
+    <script src="~/js/customers.js" asp-append-version="true"></script>
+}

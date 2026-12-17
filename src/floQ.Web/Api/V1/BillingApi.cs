@@ -52,7 +52,7 @@ public static class BillingApi
         api.MapPost("/documents", async (IDocumentEngine engine, ClaimsPrincipal user,
             [FromBody] CreateDocumentRequest req, CancellationToken ct) =>
         {
-            var result = await engine.CreateDraftAsync(req.Type, UserId(user), ct);
+            var result = await engine.CreateDraftAsync(req.Type, UserId(user), req.CustomerId, ct);
             return result.Success ? Ok(new { id = result.DocumentId }) : Fail(result.Error!);
         });
 
@@ -148,7 +148,7 @@ public static class BillingApi
         });
     }
 
-    public sealed record CreateDocumentRequest(DocumentType Type);
+    public sealed record CreateDocumentRequest(DocumentType Type, int? CustomerId = null);
     public sealed record ProcessDocumentRequest(DocumentType TargetType, int? ReminderLevel);
     public sealed record RecordPaymentRequest(
         decimal Amount, DateTime PaidDate, PaymentMethod Method, string? Reference, string? Note);
