@@ -67,7 +67,11 @@ public abstract class Document : TenantScopedEntity
     public Guid CreatedByUserId { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 
+    /// <summary>Belegzeilen: Leistungen und materialisierte Minderungszeilen.</summary>
     public List<DocumentEntry> Entries { get; set; } = [];
+
+    /// <summary>Minderungen (Rabatte) als Definition — ihre Beträge stehen als Zeilen in <see cref="Entries"/>.</summary>
+    public List<DocumentReduction> Reductions { get; set; } = [];
 
     /// <summary>Fälligkeitsdatum aus Belegdatum + Zahlungsziel (null ohne Ziel).</summary>
     public DateTime? DueDate => PaymentTermDays.HasValue ? Date.AddDays(PaymentTermDays.Value) : null;

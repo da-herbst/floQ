@@ -19,10 +19,10 @@ public sealed class DocumentResult
     public static DocumentResult Fail(List<string> errors) => new() { Errors = errors };
 }
 
-/// <summary>Eine Belegposition (Lesen und Schreiben). Freitext ohne
-/// Artikel-Zwang (floQ-Entscheidung). Die Speicher-Reihenfolge ist die
-/// Listen-Reihenfolge — <see cref="ParentEntryIndex"/> referenziert den
-/// Voll-Array-Index der Hauptposition (batOS-Konvention).</summary>
+/// <summary>Eine Leistungsposition (Lesen und Schreiben). Freitext ohne
+/// Artikel-Zwang (floQ-Entscheidung). Die Listen-Reihenfolge ist die
+/// Beleg-Reihenfolge; Minderungen referenzieren Positionen über ihren Index
+/// in dieser Liste (<see cref="DocumentReductionDto.BaseIndexes"/>).</summary>
 public sealed class DocumentEntryDto
 {
     public string Description { get; set; } = "";
@@ -31,13 +31,33 @@ public sealed class DocumentEntryDto
     public decimal VatRate { get; set; }
     /// <summary>Einheit als Freitext ("Std.", "Stk.", "pauschal", …).</summary>
     public string Unit { get; set; } = "";
-    /// <summary>Rabattzeile: Voll-Array-Index der Hauptposition (null = Hauptposition).</summary>
-    public int? ParentEntryIndex { get; set; }
-    /// <summary>Eingabemodus der Rabattzeile: null = Euro, Wert = Prozent.</summary>
-    public decimal? DiscountPercent { get; set; }
+}
 
-    public decimal Net => Quantity * UnitPrice;
-    public bool IsDiscount => ParentEntryIndex.HasValue;
+/// <summary>Materialisierte Minderungszeile (nur Lesen): USt-Satz und Betrag (negativ).</summary>
+public sealed record DocumentReductionLineDto(decimal VatRate, decimal Amount);
+
+/// <summary>
+/// Minderung (Rabatt) als Definition — der Editor sendet nur sie, die Beträge
+/// rechnet ausschließlich die Engine (<see cref="DocumentReductionCalculator"/>).
+/// Genau eine Basis = Positionsrabatt (Prozent oder € je Einheit), mehrere Basen =
+/// Gesamtrabatt in Prozent, keine Basis = Festbetrag zum <see cref="VatRate"/>.
+/// </summary>
+public sealed class DocumentReductionDto
+{
+    public ReductionMode Mode { get; set; } = ReductionMode.Percent;
+    /// <summary>Prozentsatz (10 = 10 %), nur <see cref="ReductionMode.Percent"/>.</summary>
+    public decimal? Percent { get; set; }
+    /// <summary>Betrag (positiv), nur <see cref="ReductionMode.Fixed"/>: je Einheit beim
+    /// Positionsrabatt, gesamt beim Festbetrag ohne Basis.</summary>
+    public decimal? FixedAmount { get; set; }
+    /// <summary>USt-Satz des Festbetrags ohne Basis.</summary>
+    public decimal? VatRate { get; set; }
+    /// <summary>Bezeichnung am Beleg (leer = „Rabatt").</summary>
+    public string? Label { get; set; }
+    /// <summary>Basen als Index in <see cref="DocumentDraftDto.Entries"/>.</summary>
+    public List<int> BaseIndexes { get; set; } = [];
+    /// <summary>Nur Lesen: die gespeicherten Minderungszeilen (Beträge des Belegs).</summary>
+    public List<DocumentReductionLineDto> Lines { get; set; } = [];
 }
 
 public sealed record ReminderInvoiceRef(int InvoiceId, decimal OutstandingAmount);
@@ -99,6 +119,7 @@ public sealed class DocumentDraftDto
     public List<ReminderInvoiceRef> ReminderInvoices { get; set; } = [];
 
     public List<DocumentEntryDto> Entries { get; set; } = [];
+    public List<DocumentReductionDto> Reductions { get; set; } = [];
 }
 
 /// <summary>Kopf-/Statusdaten eines Belegs für Aside und Listen-Drill-in.</summary>
@@ -122,6 +143,8 @@ public sealed class DocumentDetailDto
     public bool HasExistingCancellation { get; init; }
     /// <summary>Nur Invoice: höchste bereits angelegte Mahnstufe (null = keine).</summary>
     public int? MaxReminderLevel { get; init; }
+    /// <summary>Angebote sind in jedem Status löschbar, alle anderen nur als Entwurf.</summary>
+    public bool CanDelete { get; init; }
 }
 
 /// <summary>Zeile der Beleg-Übersicht.</summary>
@@ -150,7 +173,8 @@ public sealed class DocumentListRow
     public QuoteSalesStatus? SalesStatus { get; init; }
     public bool HasExistingCancellation { get; init; }
     public int? MaxReminderLevel { get; init; }
-    public List<DocumentEntryDto> Entries { get; init; } = [];
+    /// <summary>Angebote sind in jedem Status löschbar, alle anderen nur als Entwurf.</summary>
+    public bool CanDelete { get; init; }
 }
 
 /// <summary>Filter der Beleg-Übersicht. Leeres <see cref="Types"/> = alle
@@ -232,7 +256,7 @@ public interface IDocumentEngine
     Task<DocumentResult> CreateDraftFromSourceAsync(int sourceId, DocumentType targetType, Guid userId, CancellationToken ct = default);
 
     // ── Bearbeiten ───────────────────────────────────────────────────
-    /// <summary>Draft speichern (validiert; ersetzt Entries, Draft-only).
+    /// <summary>Draft speichern (validiert; ersetzt Zeilen und Minderungen, Draft-only).
     /// Belegnummer wird NICHT aus dem Draft übernommen (Nummer erst beim Abschluss).</summary>
     Task<DocumentResult> SaveDraftAsync(DocumentDraftDto draft, CancellationToken ct = default);
     /// <summary>Draft verwerfen (Beleg + Kinder löschen; Counter bleibt — verworfene

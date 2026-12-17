@@ -71,14 +71,23 @@ public class BillingDocumentModel(AppDbContext db, ITenantContext tenantContext)
     public bool IsVisible(string key) => LayoutItems.Any(i => i.Key == key && i.IsVisible);
     public BillingLayoutItem? GetItem(string key) => LayoutItems.FirstOrDefault(i => i.Key == key && i.IsVisible);
 
-    // Positionen
+    // Zeilen: Positionen je mit ihren Positionsrabatten (genau eine Basis) als Gruppe;
+    // Gesamtrabatte/Festbeträge stehen nur im Summenblock (batOS-Belegmodell §2).
+    public List<EntryGroup> Groups { get; set; } = [];
     public List<EntryView> Entries { get; set; } = [];
-    public decimal TotalNet => Entries.Sum(e => e.Net);
-    // Steuerbefreiung: USt ist hart 0 — die Positions-Sätze bleiben gespeichert,
-    // werden aber nicht ausgewiesen (USt-Zeile zeigt 0 %).
-    public decimal TotalVat => Document.ReverseChargeMode != ReverseChargeMode.None
-        ? 0m : Entries.Sum(e => e.Net * e.VatRate / 100);
-    public decimal TotalGross => TotalNet + TotalVat;
+    private List<(decimal Quantity, decimal UnitPrice, decimal VatRate)> Lines
+        => Entries.Select(e => (e.Quantity, e.UnitPrice, e.VatRate)).ToList();
+
+    /// <summary>Zwischensumme: nur die Leistungen.</summary>
+    public decimal Subtotal => Money.Round(Entries.Where(e => !e.IsReduction).Sum(e => e.Net));
+    /// <summary>Summe ALLER Minderungen des Belegs (negativ) — eine Zeile „abzgl. Rabatt".</summary>
+    public decimal ReductionTotal => Money.Round(Entries.Where(e => e.IsReduction).Sum(e => e.Net));
+    public bool HasReductions => Entries.Any(e => e.IsReduction);
+    public decimal TotalNet => DocumentTotals.Net(Lines);
+    public IReadOnlyList<DocumentTotals.VatGroup> VatGroups => DocumentTotals.VatGroups(Lines, Document.ReverseChargeMode);
+    public decimal TotalGross => DocumentTotals.Gross(Lines, Document.ReverseChargeMode);
+
+    public sealed record EntryGroup(EntryView Position, List<EntryView> Reductions);
 
     // PaymentReminder
     public DateTime? ReminderDueDateVienna { get; set; }
@@ -91,19 +100,17 @@ public class BillingDocumentModel(AppDbContext db, ITenantContext tenantContext)
 
     public class EntryView
     {
+        public DocumentEntryKind Kind { get; set; }
+        public int? ReductionId { get; set; }
         public string Description { get; set; } = string.Empty;
         public decimal Quantity { get; set; }
         public decimal UnitPrice { get; set; }
         public decimal VatRate { get; set; }
         public string Unit { get; set; } = string.Empty;
-        public int? ParentEntryIndex { get; set; }
-        public decimal? DiscountPercent { get; set; }
-        public decimal Net => Quantity * UnitPrice;
-        public bool IsDiscount => ParentEntryIndex.HasValue;
-        /// <summary>Wert der Reduzierung für die Rabattzeile: "10%" bzw. "45,44 €".</summary>
-        public string DiscountValueLabel => DiscountPercent.HasValue
-            ? DiscountPercent.Value.ToString("0.##") + "%"
-            : Math.Abs(Net).ToString("N2") + " €";
+        public decimal Net => Money.Round(Quantity * UnitPrice);
+        public bool IsReduction => Kind == DocumentEntryKind.Reduction;
+        /// <summary>Wert des Positionsrabatts: „10 %" bzw. „2,00 € je Einheit".</summary>
+        public string? ValueLabel { get; set; }
     }
 
     public async Task<IActionResult> OnGetAsync()
@@ -113,19 +120,40 @@ public class BillingDocumentModel(AppDbContext db, ITenantContext tenantContext)
         Document = doc;
         DocumentTypeName = TypeName(doc);
 
-        Entries = SortEntriesWithDiscounts(await db.DocumentEntries.AsNoTracking()
+        Entries = await db.DocumentEntries.AsNoTracking()
             .Where(e => e.DocumentId == Id)
-            .OrderBy(e => e.SortOrder)
+            .OrderBy(e => e.SortOrder).ThenBy(e => e.Id)
             .Select(e => new EntryView
             {
+                Kind = e.Kind,
+                ReductionId = e.ReductionId,
                 Description = e.Description,
                 Quantity = e.Quantity,
                 UnitPrice = e.UnitPrice,
                 VatRate = e.VatRate,
-                Unit = e.Unit,
-                ParentEntryIndex = e.ParentEntryIndex,
-                DiscountPercent = e.DiscountPercent
-            }).ToListAsync());
+                Unit = e.Unit
+            }).ToListAsync();
+        var reductions = await db.DocumentReductions.AsNoTracking()
+            .Where(r => r.DocumentId == Id)
+            .Select(r => new { r.Id, r.Mode, r.Percent, r.FixedAmount, BaseCount = r.Bases.Count })
+            .ToDictionaryAsync(r => r.Id);
+        Groups = [];
+        foreach (var e in Entries)
+        {
+            if (!e.IsReduction)
+            {
+                Groups.Add(new EntryGroup(e, []));
+                continue;
+            }
+            // Positionsrabatt (genau eine Basis) steht direkt hinter seiner Position.
+            if (e.ReductionId is int rid && reductions.TryGetValue(rid, out var red) && red.BaseCount == 1 && Groups.Count > 0)
+            {
+                e.ValueLabel = red.Mode == ReductionMode.Percent
+                    ? $"{red.Percent:0.##} %"
+                    : $"{red.FixedAmount:N2} € je Einheit";
+                Groups[^1].Reductions.Add(e);
+            }
+        }
 
         // Typ-spezifische Merkmale
         switch (doc)
@@ -255,18 +283,4 @@ public class BillingDocumentModel(AppDbContext db, ITenantContext tenantContext)
     private static string FormatPeriod(DateTime startUtc, DateTime endUtc)
         => $"{ViennaTime.ToVienna(startUtc):dd.MM.yyyy} – {ViennaTime.ToVienna(endUtc):dd.MM.yyyy}";
 
-    private static List<EntryView> SortEntriesWithDiscounts(List<EntryView> entries)
-    {
-        // ParentEntryIndex referenziert den Voll-Array-Index (Haupt- + Rabattzeilen,
-        // wie beim Speichern vergeben). entries ist nach SortOrder = Voll-Array-
-        // Reihenfolge sortiert, daher per Voll-Index i matchen.
-        var result = new List<EntryView>();
-        for (var i = 0; i < entries.Count; i++)
-        {
-            if (entries[i].IsDiscount) continue;
-            result.Add(entries[i]);
-            result.AddRange(entries.Where(e => e.ParentEntryIndex == i));
-        }
-        return result;
-    }
 }

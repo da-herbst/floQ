@@ -77,6 +77,12 @@ public sealed partial class DocumentEngine
             .GroupBy(e => e.DocumentId)
             .ToDictionary(g => g.Key, g => g.ToList());
 
+        var creditByInvoice = await EffectiveCreditNotes.AsNoTracking()
+            .Where(cn => docIds.Contains(cn.OriginalInvoiceId))
+            .GroupBy(cn => cn.OriginalInvoiceId)
+            .Select(g => new { InvoiceId = g.Key, Sum = g.Sum(cn => cn.Gross) })
+            .ToDictionaryAsync(x => x.InvoiceId, x => x.Sum, ct);
+
         var sumPaidByInvoice = await _db.Payments.AsNoTracking()
             .Where(p => docIds.Contains(p.InvoiceId))
             .GroupBy(p => p.InvoiceId)
@@ -98,23 +104,10 @@ public sealed partial class DocumentEngine
 
         return documents.Select(doc =>
         {
-            var entries = entriesByDoc.TryGetValue(doc.Id, out var list) ? list : [];
-            var entryDtos = entries.Select(e => new DocumentEntryDto
-            {
-                Description = e.Description,
-                Quantity = e.Quantity,
-                UnitPrice = e.UnitPrice,
-                VatRate = e.VatRate,
-                Unit = e.Unit,
-                ParentEntryIndex = e.ParentEntryIndex,
-                DiscountPercent = e.DiscountPercent
-            }).ToList();
-
-            var totalNet = entryDtos.Sum(e => e.Net);
+            var lines = TotalsOf(entriesByDoc.TryGetValue(doc.Id, out var list) ? list : []);
+            var totalNet = DocumentTotals.Net(lines);
             // Steuerbefreiung: USt ist hart 0 (wird am PDF trotzdem mit 0 % ausgewiesen).
-            var totalVat = doc.ReverseChargeMode != ReverseChargeMode.None
-                ? 0m
-                : entryDtos.Sum(e => e.Net * e.VatRate / 100m);
+            var totalVat = DocumentTotals.Vat(lines, doc.ReverseChargeMode);
 
             string? servicePeriod = doc switch
             {
@@ -125,13 +118,11 @@ public sealed partial class DocumentEngine
                 _ => null
             };
 
+            // Zahlungsstand gegen den Saldo (Brutto − wirksame Gutschriften).
             var sumPaid = doc is Invoice && sumPaidByInvoice.TryGetValue(doc.Id, out var sp) ? sp : 0m;
-            var paymentState = doc is Invoice
-                ? (sumPaid <= 0m ? "Open"
-                    : sumPaid < doc.Gross ? "PartiallyPaid"
-                    : sumPaid == doc.Gross ? "Paid"
-                    : "Overpaid")
-                : null;
+            var saldo = InvoiceSettlement.Saldo(doc.Gross,
+                doc is Invoice && creditByInvoice.TryGetValue(doc.Id, out var cr) ? cr : 0m);
+            var paymentState = doc is Invoice ? InvoiceSettlement.StateOf(saldo, sumPaid).ToString() : null;
 
             return new DocumentListRow
             {
@@ -146,7 +137,7 @@ public sealed partial class DocumentEngine
                 Net = totalNet,
                 Vat = totalVat,
                 SumPaid = sumPaid,
-                Remaining = doc.Gross - sumPaid,
+                Remaining = doc is Invoice ? InvoiceSettlement.Remaining(saldo, sumPaid) : 0m,
                 PaymentState = paymentState,
                 Status = doc.Status,
                 ReminderLevel = doc is PaymentReminder pr ? pr.ReminderLevel : null,
@@ -159,7 +150,7 @@ public sealed partial class DocumentEngine
                 SalesStatus = doc is Quote sq ? sq.SalesStatus : null,
                 HasExistingCancellation = cancelledInvoiceIds.Contains(doc.Id),
                 MaxReminderLevel = maxReminderLevelByInvoice.TryGetValue(doc.Id, out var ml) ? ml : null,
-                Entries = entryDtos
+                CanDelete = CanDelete(doc)
             };
         }).ToList();
     }
@@ -228,7 +219,8 @@ public sealed partial class DocumentEngine
             OriginalInvoiceId = originalInvoiceId,
             OriginalInvoiceNumber = originalNumber,
             HasExistingCancellation = hasExistingCancellation,
-            MaxReminderLevel = maxReminderLevel
+            MaxReminderLevel = maxReminderLevel,
+            CanDelete = CanDelete(doc)
         };
     }
 
@@ -275,18 +267,18 @@ public sealed partial class DocumentEngine
             .ToListAsync(ct);
 
         var invoiceIds = invoices.Select(i => i.Id).ToList();
-        var creditTotals = await _db.Documents.OfType<CreditNote>()
+        var creditTotals = await EffectiveCreditNotes
             .Where(cn => invoiceIds.Contains(cn.OriginalInvoiceId))
             .GroupBy(cn => cn.OriginalInvoiceId)
             .Select(g => new { InvoiceId = g.Key, Total = g.Sum(cn => cn.Gross) })
             .ToDictionaryAsync(x => x.InvoiceId, x => x.Total, ct);
 
-        // Outstanding = Brutto − Gutschriften − Zahlungen.
+        // Outstanding = Saldo (Brutto − wirksame Gutschriften) − Zahlungen.
         return invoices.Select(inv =>
         {
             var creditTotal = creditTotals.TryGetValue(inv.Id, out var t) ? t : 0m;
             var sumPaid = inv.Payments.Sum(p => p.Amount);
-            var outstanding = Money.Round(inv.Gross - creditTotal - sumPaid);
+            var outstanding = InvoiceSettlement.Remaining(InvoiceSettlement.Saldo(inv.Gross, creditTotal), sumPaid);
             var dueVienna = ViennaTime.ToVienna(inv.DueDate);
             return new OpenInvoiceDto(
                 inv.Id, inv.Number, ViennaTime.ToVienna(inv.Date),

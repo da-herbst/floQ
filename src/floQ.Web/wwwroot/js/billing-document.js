@@ -13,7 +13,10 @@
 
     let detail = null;     // Kopf/Status (immer geladen)
     let draft = null;      // Editierzustand (nur solange Entwurf)
-    let entries = [];      // Positionen als flaches Array (Voll-Array-Reihenfolge)
+    let entries = [];      // Leistungspositionen in Beleg-Reihenfolge
+    let reductions = [];   // Rabatte als Definition: { mode, percent, fixedAmount, vatRate, label, base }
+                           // base = Index der Position (Positionsrabatt) | 'all' (Gesamtrabatt) | null (Festbetrag)
+    let customers = [];    // Kundenstamm für die Empfänger-Auswahl
 
     const $ = id => document.getElementById(id);
     const isDraft = () => detail && detail.status === 0;
@@ -43,86 +46,215 @@
         scrim.querySelectorAll('[data-modal-close]').forEach(b => b.addEventListener('click', () => { scrim.hidden = true; }));
     });
 
-    // ── Positionen-Editor ───────────────────────────────────────────────
-    function entryInput(row, key, opts = {}) {
-        const input = h('input', {
-            value: row[key] ?? '',
-            type: opts.type || 'text',
-            step: opts.step, min: opts.min, placeholder: opts.placeholder,
-            class: opts.num ? 'num' : null,
+    // ── Minderungsformel (Spiegel von DocumentReductionCalculator / DocumentTotals) ──
+    // Die Beträge rechnet verbindlich der Server; das hier ist nur die Live-Vorschau.
+    const MODE_PERCENT = 1, MODE_FIXED = 2;
+    const round2 = v => Math.sign(v) * Math.round((Math.abs(v) + Number.EPSILON) * 100) / 100;
+
+    function baseIndexesOf(r) {
+        if (r.base === 'all') return entries.map((_, i) => i);
+        if (r.base === null || r.base === undefined) return [];
+        return [r.base];
+    }
+
+    /* Liefert je Rabatt die Zeilen [{ vatRate, amount }] — Positionsrabatte zuerst,
+       Gesamtrabatte auf das Netto nach Positionsrabatten. */
+    function materializeAll() {
+        const priceAfter = entries.map(e => e.unitPrice);
+        const netAfter = entries.map(e => e.quantity * e.unitPrice);
+        const result = reductions.map(() => []);
+        reductions.forEach((r, k) => {
+            const bases = baseIndexesOf(r);
+            if (bases.length !== 1) return;
+            const i = bases[0], p = entries[i];
+            const unit = r.mode === MODE_FIXED
+                ? round2(Math.abs(r.fixedAmount || 0))
+                : round2(p.unitPrice * (r.percent || 0) / 100);
+            const before = priceAfter[i], after = before - unit;
+            const amount = round2(p.quantity * after) - round2(p.quantity * before);
+            priceAfter[i] = after;
+            netAfter[i] += amount;
+            if (amount !== 0) result[k] = [{ vatRate: p.vatRate, amount }];
         });
+        reductions.forEach((r, k) => {
+            const bases = baseIndexesOf(r);
+            if (bases.length === 1) return;
+            if (r.mode === MODE_FIXED) {
+                const amount = round2(Math.abs(r.fixedAmount || 0));
+                if (bases.length === 0 && amount !== 0) result[k] = [{ vatRate: r.vatRate || 0, amount: -amount }];
+                return;
+            }
+            const groups = {};
+            bases.forEach(i => { const rate = entries[i].vatRate; groups[rate] = (groups[rate] || 0) + netAfter[i]; });
+            result[k] = Object.keys(groups).map(Number).sort((a, b) => b - a)
+                .map(rate => ({ vatRate: rate, amount: -round2(groups[rate] * (r.percent || 0) / 100) }))
+                .filter(l => l.amount !== 0);
+        });
+        return result;
+    }
+
+    function allLines() {
+        const lines = entries.map(e => ({ net: e.quantity * e.unitPrice, vatRate: e.vatRate }));
+        materializeAll().forEach(rl => rl.forEach(l => lines.push({ net: l.amount, vatRate: l.vatRate })));
+        return lines;
+    }
+
+    // ── Positionen-Editor ───────────────────────────────────────────────
+    const isLocked = () => !isDraft() || (detail && detail.type === 4); // Storno: Positionen gespiegelt, read-only
+
+    function bindInput(input, obj, key, numeric) {
         input.addEventListener('input', () => {
-            row[key] = opts.type === 'number' ? (input.value === '' ? 0 : Number(input.value)) : input.value;
-            renderTotals();
-            const netCell = input.closest('tr')?.querySelector('[data-net]');
-            if (netCell) netCell.textContent = floqFmt.money(row.quantity * row.unitPrice);
+            obj[key] = numeric ? (input.value === '' ? 0 : Number(input.value)) : input.value;
+            refreshAmounts();
         });
         return input;
     }
 
-    function renderEntries() {
-        const body = $('entriesBody');
-        const rows = entries.map((row, i) => {
-            const descInput = entryInput(row, 'description', { placeholder: row.isDiscount ? 'Rabatt-Bezeichnung' : 'Leistung / Beschreibung' });
-            const tr = h('tr', { class: row.isDiscount ? 'row-discount' : '' }, [
-                row.isDiscount
-                    ? h('td', { class: 'pad-desc' }, [h('span', { class: 'bullet' }, '•'), descInput])
-                    : h('td', {}, descInput),
-                h('td', {}, entryInput(row, 'quantity', { type: 'number', step: '0.01', num: true })),
-                h('td', {}, entryInput(row, 'unit', { placeholder: 'Std.' })),
-                h('td', {}, entryInput(row, 'unitPrice', { type: 'number', step: '0.01', num: true })),
-                h('td', {}, entryInput(row, 'vatRate', { type: 'number', step: '0.5', min: '0', num: true })),
-                h('td', { class: 'net', 'data-net': '1' }, floqFmt.money(row.quantity * row.unitPrice)),
-                h('td', { class: 'act' }, [
-                    !row.isDiscount ? h('button', {
-                        class: 'entry-act', type: 'button', title: 'Rabattzeile hinzufügen',
-                        onclick: () => {
-                            entries.splice(i + 1, 0, { description: 'Rabatt', quantity: 1, unit: 'pauschal', unitPrice: 0, vatRate: row.vatRate, isDiscount: true });
-                            renderEntries();
-                        },
-                    }, '%') : null,
-                    h('button', {
-                        class: 'entry-act', type: 'button', title: 'Zeile entfernen',
-                        onclick: () => {
-                            // Hauptposition löschen entfernt auch ihre Rabattzeilen.
-                            let end = i + 1;
-                            if (!row.isDiscount) while (end < entries.length && entries[end].isDiscount) end++;
-                            entries.splice(i, end - i);
-                            renderEntries();
-                        },
-                    }, '×'),
-                ]),
-            ]);
-            return tr;
-        });
-        hFill(body, rows);
-        renderTotals();
+    function textInput(obj, key, placeholder) {
+        return bindInput(h('input', { value: obj[key] ?? '', placeholder }), obj, key, false);
     }
 
-    function renderTotals() {
+    function numInput(obj, key, step, min) {
+        return bindInput(h('input', { value: obj[key] ?? '', type: 'number', step, min, class: 'num' }), obj, key, true);
+    }
+
+    function reductionRow(r, rIndex, indent) {
+        const valueKey = r.mode === MODE_PERCENT ? 'percent' : 'fixedAmount';
+        const modeSelect = h('select', { class: 'mode' }, [
+            h('option', { value: MODE_PERCENT, selected: r.mode === MODE_PERCENT ? 'selected' : null }, '%'),
+            h('option', { value: MODE_FIXED, selected: r.mode === MODE_FIXED ? 'selected' : null },
+                r.base === 'all' || r.base === null ? '€ gesamt' : '€ je Einheit'),
+        ]);
+        modeSelect.addEventListener('change', () => {
+            r.mode = Number(modeSelect.value);
+            // Euro auf den ganzen Beleg = Festbetrag ohne Basis (mit eigenem USt-Satz).
+            if (r.base === 'all' && r.mode === MODE_FIXED) { r.base = null; r.vatRate = r.vatRate ?? 20; }
+            if (r.base === null && r.mode === MODE_PERCENT) r.base = 'all';
+            renderEntries();
+        });
+        return h('tr', { class: 'row-discount', 'data-reduction': rIndex }, [
+            h('td', { class: indent ? 'pad-desc' : 'pad-desc flat' }, [h('span', { class: 'bullet' }, '•'), textInput(r, 'label', 'Rabatt')]),
+            h('td', { colspan: '2' }, modeSelect),
+            h('td', {}, numInput(r, valueKey, '0.01', '0')),
+            h('td', {}, r.base === null ? numInput(r, 'vatRate', '0.5', '0') : ''),
+            h('td', { class: 'net', 'data-red-net': rIndex }, ''),
+            h('td', { class: 'act' }, h('button', {
+                class: 'entry-act', type: 'button', title: 'Rabatt entfernen',
+                onclick: () => { reductions.splice(rIndex, 1); renderEntries(); },
+            }, '×')),
+        ]);
+    }
+
+    function removePosition(i) {
+        entries.splice(i, 1);
+        // Positionsrabatte der Zeile fallen mit, Indizes dahinter rücken nach.
+        reductions = reductions
+            .filter(r => r.base !== i)
+            .map(r => (typeof r.base === 'number' && r.base > i ? { ...r, base: r.base - 1 } : r));
+        if (entries.length === 0) reductions = reductions.filter(r => r.base !== 'all');
+    }
+
+    function renderEntries() {
+        const locked = isLocked();
+        const rows = [];
+        entries.forEach((row, i) => {
+            rows.push(h('tr', {}, [
+                h('td', {}, textInput(row, 'description', 'Leistung / Beschreibung')),
+                h('td', {}, numInput(row, 'quantity', '0.01')),
+                h('td', {}, textInput(row, 'unit', 'Std.')),
+                h('td', {}, numInput(row, 'unitPrice', '0.01')),
+                h('td', {}, numInput(row, 'vatRate', '0.5', '0')),
+                h('td', { class: 'net', 'data-pos-net': i }, ''),
+                h('td', { class: 'act' }, locked ? '' : [
+                    h('button', {
+                        class: 'entry-act', type: 'button', title: 'Rabatt auf diese Position',
+                        onclick: () => {
+                            reductions.push({ mode: MODE_PERCENT, percent: 10, fixedAmount: null, vatRate: null, label: '', base: i });
+                            renderEntries();
+                        },
+                    }, '%'),
+                    h('button', {
+                        class: 'entry-act', type: 'button', title: 'Position entfernen',
+                        onclick: () => { removePosition(i); renderEntries(); },
+                    }, '×'),
+                ]),
+            ]));
+            reductions.forEach((r, k) => { if (r.base === i) rows.push(reductionRow(r, k, true)); });
+        });
+
+        const docReductions = reductions.map((r, k) => [r, k]).filter(([r]) => typeof r.base !== 'number');
+        if (docReductions.length) {
+            rows.push(h('tr', { class: 'row-section' }, h('td', { colspan: '7' }, 'Rabatte auf den ganzen Beleg')));
+            docReductions.forEach(([r, k]) => rows.push(reductionRow(r, k, false)));
+        }
+
+        hFill($('entriesBody'), rows);
+        if (locked) $('entriesBody').querySelectorAll('input, select').forEach(el => { el.disabled = true; });
+        $('btnAddEntry').hidden = locked;
+        $('btnAddDocReduction').hidden = locked || entries.length === 0;
+        refreshAmounts();
+    }
+
+    /* Beträge (Netto je Position, Rabattbeträge, Summen) neu zeigen — ohne die
+       Eingabefelder neu zu bauen (Fokus bleibt). */
+    function refreshAmounts() {
+        entries.forEach((e, i) => {
+            const cell = $('entriesBody').querySelector(`[data-pos-net="${i}"]`);
+            if (cell) cell.textContent = floqFmt.money(e.quantity * e.unitPrice);
+        });
+        const materialized = materializeAll();
+        materialized.forEach((lines, k) => {
+            const cell = $('entriesBody').querySelector(`[data-red-net="${k}"]`);
+            if (cell) cell.textContent = floqFmt.money(lines.reduce((s, l) => s + l.amount, 0));
+        });
+        renderTotals(materialized);
+    }
+
+    function renderTotals(materialized = materializeAll()) {
         const rcMode = Number($('fReverseChargeMode').value);
-        const net = entries.reduce((s, e) => s + e.quantity * e.unitPrice, 0);
-        const rows = [h('div', { class: 'totals-row' }, [h('span', {}, 'Gesamtbetrag netto'), h('span', { class: 'num' }, floqFmt.money(net))])];
+        const subtotal = round2(entries.reduce((s, e) => s + e.quantity * e.unitPrice, 0));
+        const reductionTotal = round2(materialized.flat().reduce((s, l) => s + l.amount, 0));
+        const lines = allLines();
+        const net = round2(lines.reduce((s, l) => s + l.net, 0));
+        const row = (label, value, cls = 'totals-row') =>
+            h('div', { class: cls }, [h('span', {}, label), h('span', { class: 'num' }, floqFmt.money(value))]);
+
+        const rows = [];
+        if (materialized.some(l => l.length)) {
+            rows.push(row('Zwischensumme', subtotal));
+            rows.push(row('abzgl. Rabatt', reductionTotal));
+        }
+        rows.push(row('Gesamtbetrag netto', net));
         let vatTotal = 0;
         if (rcMode === 0) {
             const groups = {};
-            entries.forEach(e => { if (e.vatRate > 0) groups[e.vatRate] = (groups[e.vatRate] || 0) + e.quantity * e.unitPrice * e.vatRate / 100; });
-            Object.keys(groups).sort((a, b) => b - a).forEach(rate => {
-                vatTotal += groups[rate];
-                rows.push(h('div', { class: 'totals-row' }, [h('span', {}, `zzgl. Umsatzsteuer ${rate} %`), h('span', { class: 'num' }, floqFmt.money(groups[rate]))]));
+            lines.forEach(l => { if (l.vatRate > 0) groups[l.vatRate] = (groups[l.vatRate] || 0) + l.net; });
+            Object.keys(groups).map(Number).sort((a, b) => b - a).forEach(rate => {
+                const vat = round2(groups[rate] * rate / 100);
+                vatTotal += vat;
+                rows.push(row(`zzgl. Umsatzsteuer ${rate} %`, vat));
             });
         } else {
-            rows.push(h('div', { class: 'totals-row' }, [h('span', {}, 'zzgl. Umsatzsteuer 0 %'), h('span', { class: 'num' }, floqFmt.money(0))]));
+            rows.push(row('zzgl. Umsatzsteuer 0 %', 0));
         }
-        rows.push(h('div', { class: 'totals-row gross' }, [h('span', {}, 'Gesamtbetrag brutto'), h('span', { class: 'num' }, floqFmt.money(net + vatTotal))]));
+        rows.push(row('Gesamtbetrag brutto', net + vatTotal, 'totals-row gross'));
         hFill($('totalsBox'), rows);
     }
 
     $('btnAddEntry').addEventListener('click', () => {
-        entries.push({ description: '', quantity: 1, unit: 'Std.', unitPrice: 0, vatRate: 20, isDiscount: false });
+        entries.push({ description: '', quantity: 1, unit: 'Std.', unitPrice: 0, vatRate: defaultVatRate() });
         renderEntries();
     });
-    $('fReverseChargeMode').addEventListener('change', renderTotals);
+    $('btnAddDocReduction').addEventListener('click', () => {
+        reductions.push({ mode: MODE_PERCENT, percent: 5, fixedAmount: null, vatRate: null, label: '', base: 'all' });
+        renderEntries();
+    });
+    $('fReverseChargeMode').addEventListener('change', () => renderTotals());
+
+    /* USt-Vorschlag für neue Positionen: der Satz der letzten Position, sonst 20 %. */
+    function defaultVatRate() {
+        return entries.length ? entries[entries.length - 1].vatRate : 20;
+    }
 
     // ── Laden ───────────────────────────────────────────────────────────
     async function load() {
@@ -154,14 +286,17 @@
                 document.querySelectorAll('input, select, textarea').forEach(el => {
                     if (!el.closest('.modal')) el.disabled = true;
                 });
-                $('btnAddEntry').disabled = true;
+                $('btnAddEntry').hidden = true;
+                $('btnAddDocReduction').hidden = true;
             }
         }
 
         // Aktionen je Zustand
         $('btnSave').hidden = !isDraft();
         $('btnFinalize').hidden = !isDraft();
-        $('btnDelete').hidden = !isDraft();
+        // Entwürfe verwerfen; Angebote sind in jedem Status löschbar (Nummer wird nicht neu vergeben).
+        $('btnDelete').hidden = !detail.canDelete;
+        $('btnDelete').textContent = isDraft() ? 'Entwurf verwerfen' : 'Angebot löschen';
         $('btnUnlock').hidden = isDraft();
         $('btnProcess').hidden = isDraft();
         $('btnSend').hidden = isDraft() || detail.status === 4;
@@ -211,23 +346,29 @@
 
         entries = draft.entries.map(e => ({
             description: e.description, quantity: e.quantity, unit: e.unit,
-            unitPrice: e.unitPrice, vatRate: e.vatRate, isDiscount: e.parentEntryIndex !== null,
+            unitPrice: e.unitPrice, vatRate: e.vatRate,
+        }));
+        // Mehrbasige Rabatte bearbeitet der Editor als „auf den ganzen Beleg".
+        reductions = (draft.reductions || []).map(r => ({
+            mode: r.mode, percent: r.percent, fixedAmount: r.fixedAmount, vatRate: r.vatRate, label: r.label || '',
+            base: r.baseIndexes.length === 1 ? r.baseIndexes[0] : (r.baseIndexes.length > 1 ? 'all' : null),
         }));
         renderEntries();
     }
 
     function buildDraftPayload() {
-        // ParentEntryIndex = Voll-Array-Index der letzten Hauptposition davor.
-        let lastMain = -1;
-        const entryDtos = entries.map((e, i) => {
-            if (!e.isDiscount) lastMain = i;
-            return {
-                description: e.description, quantity: e.quantity, unitPrice: e.unitPrice,
-                vatRate: e.vatRate, unit: e.unit,
-                parentEntryIndex: e.isDiscount ? lastMain : null,
-                discountPercent: null,
-            };
-        });
+        const entryDtos = entries.map(e => ({
+            description: e.description, quantity: e.quantity, unitPrice: e.unitPrice,
+            vatRate: e.vatRate, unit: e.unit,
+        }));
+        const reductionDtos = reductions.map(r => ({
+            mode: r.mode,
+            percent: r.mode === MODE_PERCENT ? r.percent : null,
+            fixedAmount: r.mode === MODE_FIXED ? r.fixedAmount : null,
+            vatRate: r.base === null ? r.vatRate : null,
+            label: r.label || null,
+            baseIndexes: baseIndexesOf(r),
+        }));
 
         return {
             id: docId,
@@ -262,6 +403,7 @@
             interestAmount: num('fInterestAmount'),
             reminderInvoices: draft.reminderInvoices,
             entries: entryDtos,
+            reductions: reductionDtos,
         };
     }
 
@@ -314,9 +456,14 @@
     });
 
     $('btnDelete').addEventListener('click', async () => {
+        const draftMode = isDraft();
         if (!await floqConfirm({
-            eyebrow: 'Entwurf verwerfen', title: 'Entwurf verwerfen?', confirm: 'Verwerfen',
-            text: 'Der Entwurf wird unwiderruflich gelöscht.',
+            eyebrow: draftMode ? 'Entwurf verwerfen' : 'Angebot löschen',
+            title: draftMode ? 'Entwurf verwerfen?' : `Angebot ${detail.number} löschen?`,
+            confirm: draftMode ? 'Verwerfen' : 'Löschen',
+            text: draftMode
+                ? 'Der Entwurf wird unwiderruflich gelöscht.'
+                : 'Das Angebot wird samt Versandprotokoll gelöscht; die Nummer wird nicht neu vergeben.',
         })) return;
         try {
             await floqApi.del(`/api/v1/documents/${docId}`);

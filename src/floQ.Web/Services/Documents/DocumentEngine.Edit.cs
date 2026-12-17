@@ -18,6 +18,9 @@ public sealed partial class DocumentEngine
         var errors = Validate(draft);
         if (errors.Count > 0) return DocumentResult.Fail(errors);
 
+        // Zeilen ersetzen (ExecuteDelete) und Kopf speichern sind EIN Vorgang.
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+
         var doc = await _db.Documents.FirstOrDefaultAsync(d => d.Id == draft.Id, ct);
         if (doc is null) return DocumentResult.Fail("Beleg nicht gefunden.");
         if (doc.Status != DocumentStatus.Draft)
@@ -53,9 +56,6 @@ public sealed partial class DocumentEngine
         if (!doc.HasRecipientSnapshot && draft.CustomerId.HasValue)
             await FillRecipientFromCustomerAsync(doc, draft.CustomerId.Value, ct);
 
-        var calculatedGross = CalculateGross(draft.ReverseChargeMode,
-            draft.Entries.Select(e => (e.Quantity, e.UnitPrice, e.VatRate)));
-
         switch (doc)
         {
             case Quote q:
@@ -66,8 +66,7 @@ public sealed partial class DocumentEngine
                 q.ValidUntil = ViennaTime.ToUtc(draft.ValidUntilVienna);
                 q.ExternalReference = draft.ExternalReference;
                 q.ConditionNotes = draft.ConditionNotes;
-                q.Gross = Money.Round(calculatedGross);
-                ReplaceEntries(doc, draft.Entries);
+                q.Gross = await ReplaceLinesAndTotalAsync(doc, draft, ct);
                 break;
 
             case Invoice inv:
@@ -75,14 +74,12 @@ public sealed partial class DocumentEngine
                 inv.ServiceDate = ViennaTime.ToUtc(draft.ServiceDateVienna ?? ViennaTime.Today);
                 inv.ServicePeriodStart = ViennaTime.ToUtc(draft.ServicePeriodStartVienna);
                 inv.ServicePeriodEnd = ViennaTime.ToUtc(draft.ServicePeriodEndVienna);
-                inv.Gross = Money.Round(calculatedGross);
-                ReplaceEntries(doc, draft.Entries);
+                inv.Gross = await ReplaceLinesAndTotalAsync(doc, draft, ct);
                 break;
 
             case CreditNote cn:
                 // Form-Wert nur übernehmen wenn gesetzt — sonst DB-Wert behalten.
                 cn.OriginalInvoiceId = draft.OriginalInvoiceId ?? cn.OriginalInvoiceId;
-                cn.Gross = Money.Round(draft.GrossOverride ?? calculatedGross);
                 // Empfänger MUSS der der Original-Rechnung sein (buchhalterisch
                 // zwingend) — immer neu aus dem Original ableiten, nie aus dem
                 // Form-State.
@@ -93,8 +90,11 @@ public sealed partial class DocumentEngine
                 {
                     cn.CustomerId = cnOriginal.CustomerId ?? cn.CustomerId;
                     await CopyRecipientFromOriginalAsync(cn, cnOriginal, cnOriginal.CustomerId, ct);
+                    // Folgebelege erben die Steuerbefreiung des Originals (RC-Konsistenz).
+                    CopyReverseCharge(cn, cnOriginal);
                 }
-                ReplaceEntries(doc, draft.Entries);
+                var cnGross = await ReplaceLinesAndTotalAsync(doc, draft, ct);
+                cn.Gross = draft.GrossOverride.HasValue ? Money.Round(draft.GrossOverride.Value) : cnGross;
                 break;
 
             case CancellationInvoice:
@@ -117,30 +117,16 @@ public sealed partial class DocumentEngine
         }
 
         await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return DocumentResult.Ok(doc.Id);
     }
 
-    /// <summary>Positionen ersetzen (Löschen + Neuanlage; eigene Ids, kein
-    /// Key-Konflikt). SortOrder = Voll-Array-Index — derselbe Index, den
-    /// <see cref="DocumentEntryDto.ParentEntryIndex"/> referenziert.</summary>
-    private void ReplaceEntries(Document doc, List<DocumentEntryDto> entries)
+    /// <summary>Zeilen + Minderungen aus dem Entwurf materialisieren und das Brutto
+    /// daraus rechnen (Steuerbefreiung des Belegs berücksichtigt).</summary>
+    private async Task<decimal> ReplaceLinesAndTotalAsync(Document doc, DocumentDraftDto draft, CancellationToken ct)
     {
-        _db.DocumentEntries.RemoveRange(_db.DocumentEntries.Where(e => e.DocumentId == doc.Id));
-        foreach (var (entry, index) in entries.Select((e, i) => (e, i)))
-        {
-            _db.DocumentEntries.Add(new DocumentEntry
-            {
-                DocumentId = doc.Id,
-                Description = entry.Description,
-                Quantity = entry.Quantity,
-                UnitPrice = entry.UnitPrice,
-                VatRate = entry.VatRate,
-                Unit = entry.Unit,
-                ParentEntryIndex = entry.ParentEntryIndex,
-                DiscountPercent = entry.DiscountPercent,
-                SortOrder = index
-            });
-        }
+        var lines = await ReplaceLinesAsync(doc.Id, draft.Entries, draft.Reductions, ct);
+        return DocumentTotals.Gross(TotalsOf(lines), doc.ReverseChargeMode);
     }
 
     /// <summary>Mahnungs-Rechnungen abgleichen. Composite-Key (ReminderId, InvoiceId):
@@ -200,10 +186,41 @@ public sealed partial class DocumentEngine
                     errors.Add("Position ohne Bezeichnung.");
                 if (entry.Quantity <= 0)
                     errors.Add($"Position '{name}': Menge fehlt.");
-                if (!entry.IsDiscount && entry.UnitPrice == 0)
+                if (entry.UnitPrice == 0)
                     errors.Add($"Position '{name}': Preis fehlt.");
-                if (entry.IsDiscount && entry.UnitPrice >= 0)
-                    errors.Add($"Rabatt '{name}': Preis muss negativ sein.");
+                if (entry.VatRate is < 0 or > 100)
+                    errors.Add($"Position '{name}': USt-Satz ungültig.");
+            }
+
+            foreach (var r in draft.Reductions)
+            {
+                var label = string.IsNullOrWhiteSpace(r.Label) ? "Rabatt" : r.Label.Trim();
+                var bases = r.BaseIndexes.Distinct().ToList();
+                if (bases.Any(i => i < 0 || i >= draft.Entries.Count))
+                {
+                    errors.Add($"{label}: Bezugsposition existiert nicht.");
+                    continue;
+                }
+                switch (r.Mode)
+                {
+                    case ReductionMode.Percent:
+                        if (bases.Count == 0)
+                            errors.Add($"{label}: Prozent-Rabatt braucht mindestens eine Position.");
+                        if (r.Percent is not (> 0 and <= 100))
+                            errors.Add($"{label}: Prozentsatz muss zwischen 0 und 100 liegen.");
+                        break;
+                    case ReductionMode.Fixed:
+                        if (r.FixedAmount is not > 0)
+                            errors.Add($"{label}: Betrag fehlt.");
+                        else if (bases.Count == 1 && Money.Round(r.FixedAmount.Value) > draft.Entries[bases[0]].UnitPrice)
+                            errors.Add($"{label}: Rabatt je Einheit ist größer als der Einzelpreis.");
+                        if (bases.Count > 1)
+                            errors.Add($"{label}: Euro-Rabatt gilt für genau eine Position oder den ganzen Beleg.");
+                        break;
+                    default:
+                        errors.Add($"{label}: Unbekannte Rabattart.");
+                        break;
+                }
             }
         }
 
@@ -287,26 +304,24 @@ public sealed partial class DocumentEngine
                 draft.ValidUntilVienna = ViennaTime.ToVienna(q.ValidUntil);
                 draft.ExternalReference = q.ExternalReference;
                 draft.ConditionNotes = q.ConditionNotes;
-                draft.Entries = await LoadEntriesAsync(doc.Id, ct);
+                await FillLinesAsync(draft, ct);
                 break;
 
             case Invoice inv:
                 draft.ServiceDateVienna = ViennaTime.ToVienna(inv.ServiceDate);
                 draft.ServicePeriodStartVienna = ViennaTime.ToVienna(inv.ServicePeriodStart);
                 draft.ServicePeriodEndVienna = ViennaTime.ToVienna(inv.ServicePeriodEnd);
-                draft.Entries = await LoadEntriesAsync(doc.Id, ct);
+                await FillLinesAsync(draft, ct);
                 break;
 
             case CreditNote cn:
                 draft.OriginalInvoiceId = cn.OriginalInvoiceId > 0 ? cn.OriginalInvoiceId : null;
-                draft.GrossOverride = cn.Gross;
-                draft.Entries = await LoadEntriesAsync(doc.Id, ct);
+                await FillLinesAsync(draft, ct);
                 break;
 
             case CancellationInvoice ci:
                 draft.OriginalInvoiceId = ci.OriginalInvoiceId > 0 ? ci.OriginalInvoiceId : null;
-                draft.GrossOverride = ci.Gross;
-                draft.Entries = await LoadEntriesAsync(doc.Id, ct);
+                await FillLinesAsync(draft, ct);
                 break;
 
             case PaymentReminder pr:
@@ -347,21 +362,12 @@ public sealed partial class DocumentEngine
         return draft;
     }
 
-    private Task<List<DocumentEntryDto>> LoadEntriesAsync(int documentId, CancellationToken ct)
-        => _db.DocumentEntries.AsNoTracking()
-            .Where(e => e.DocumentId == documentId)
-            .OrderBy(e => e.SortOrder)
-            .Select(e => new DocumentEntryDto
-            {
-                Description = e.Description,
-                Quantity = e.Quantity,
-                UnitPrice = e.UnitPrice,
-                VatRate = e.VatRate,
-                Unit = e.Unit,
-                ParentEntryIndex = e.ParentEntryIndex,
-                DiscountPercent = e.DiscountPercent
-            })
-            .ToListAsync(ct);
+    private async Task FillLinesAsync(DocumentDraftDto draft, CancellationToken ct)
+    {
+        var lines = await LoadDraftLinesAsync(draft.Id, ct);
+        draft.Entries = lines.Entries;
+        draft.Reductions = lines.Reductions;
+    }
 
     // ══════════════════════════════════════════════════════════════════
     // Discard / Delete
@@ -387,13 +393,18 @@ public sealed partial class DocumentEngine
 
         // Abgeschlossene Belege sind Teil der lückenlosen Nummernfolge — Löschen
         // würde ein Loch reißen. Korrektur-Pfad ist Storno bzw. Unlock.
-        if (doc.Status != DocumentStatus.Draft)
+        // Ausnahme Angebot (batOS 2026-11-18): Angebote sind in jedem Status löschbar —
+        // für sie gilt keine lückenlose Nummernfolge; die Nummer wird nicht neu vergeben.
+        if (!CanDelete(doc))
             return DocumentResult.Fail("Abgeschlossene Belege können nicht gelöscht werden — bitte stornieren oder entsperren.");
 
         _db.Documents.Remove(doc);
         await _db.SaveChangesAsync(ct);
 
-        _logger.LogInformation("Beleg {Id} gelöscht", id);
+        _logger.LogInformation("Beleg {Id} ({Number}) gelöscht", id, doc.Number);
         return DocumentResult.Ok(id);
     }
+
+    /// <summary>Löschbar: jeder Entwurf und jedes Angebot.</summary>
+    internal static bool CanDelete(Document doc) => doc.Status == DocumentStatus.Draft || doc is Quote;
 }

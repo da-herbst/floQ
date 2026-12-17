@@ -365,19 +365,18 @@ namespace floQ.Web.Migrations
                         .HasMaxLength(1024)
                         .HasColumnType("character varying(1024)");
 
-                    b.Property<decimal?>("DiscountPercent")
-                        .HasPrecision(5, 2)
-                        .HasColumnType("numeric(5,2)");
-
                     b.Property<int>("DocumentId")
                         .HasColumnType("integer");
 
-                    b.Property<int?>("ParentEntryIndex")
+                    b.Property<int>("Kind")
                         .HasColumnType("integer");
 
                     b.Property<decimal>("Quantity")
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)");
+
+                    b.Property<int?>("ReductionId")
+                        .HasColumnType("integer");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer");
@@ -402,9 +401,14 @@ namespace floQ.Web.Migrations
 
                     b.HasIndex("DocumentId");
 
+                    b.HasIndex("ReductionId");
+
                     b.HasIndex("TenantId");
 
-                    b.ToTable("DocumentEntries");
+                    b.ToTable("DocumentEntries", t =>
+                        {
+                            t.HasCheckConstraint("CK_DocumentEntries_Kind", "(\"Kind\" = 0 AND \"ReductionId\" IS NULL) OR (\"Kind\" = 1 AND \"ReductionId\" IS NOT NULL AND \"UnitPrice\" <= 0)");
+                        });
                 });
 
             modelBuilder.Entity("floQ.Domain.Billing.DocumentNumberConfig", b =>
@@ -446,6 +450,79 @@ namespace floQ.Web.Migrations
                         .IsUnique();
 
                     b.ToTable("DocumentNumberConfigs");
+                });
+
+            modelBuilder.Entity("floQ.Domain.Billing.DocumentReduction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DocumentId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("FixedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Label")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<int>("Mode")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("Percent")
+                        .HasPrecision(7, 4)
+                        .HasColumnType("numeric(7,4)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("VatRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentId");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("DocumentReductions", t =>
+                        {
+                            t.HasCheckConstraint("CK_DocumentReductions_Mode", "(\"Mode\" = 1 AND \"Percent\" IS NOT NULL AND \"Percent\" >= 0 AND \"FixedAmount\" IS NULL) OR (\"Mode\" = 2 AND \"FixedAmount\" IS NOT NULL AND \"FixedAmount\" >= 0 AND \"Percent\" IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("floQ.Domain.Billing.DocumentReductionBase", b =>
+                {
+                    b.Property<int>("ReductionId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BaseEntryId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DocumentId")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ReductionId", "BaseEntryId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("BaseEntryId", "DocumentId");
+
+                    b.HasIndex("ReductionId", "DocumentId");
+
+                    b.ToTable("DocumentReductionBases");
                 });
 
             modelBuilder.Entity("floQ.Domain.Billing.Payment", b =>
@@ -1078,7 +1155,46 @@ namespace floQ.Web.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("floQ.Domain.Billing.DocumentReduction", "Reduction")
+                        .WithMany("Entries")
+                        .HasForeignKey("ReductionId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.Navigation("Document");
+
+                    b.Navigation("Reduction");
+                });
+
+            modelBuilder.Entity("floQ.Domain.Billing.DocumentReduction", b =>
+                {
+                    b.HasOne("floQ.Domain.Billing.Document", "Document")
+                        .WithMany("Reductions")
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Document");
+                });
+
+            modelBuilder.Entity("floQ.Domain.Billing.DocumentReductionBase", b =>
+                {
+                    b.HasOne("floQ.Domain.Billing.DocumentEntry", "BaseEntry")
+                        .WithMany()
+                        .HasForeignKey("BaseEntryId", "DocumentId")
+                        .HasPrincipalKey("Id", "DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("floQ.Domain.Billing.DocumentReduction", "Reduction")
+                        .WithMany("Bases")
+                        .HasForeignKey("ReductionId", "DocumentId")
+                        .HasPrincipalKey("Id", "DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("BaseEntry");
+
+                    b.Navigation("Reduction");
                 });
 
             modelBuilder.Entity("floQ.Domain.Billing.Payment", b =>
@@ -1152,6 +1268,15 @@ namespace floQ.Web.Migrations
 
             modelBuilder.Entity("floQ.Domain.Billing.Document", b =>
                 {
+                    b.Navigation("Entries");
+
+                    b.Navigation("Reductions");
+                });
+
+            modelBuilder.Entity("floQ.Domain.Billing.DocumentReduction", b =>
+                {
+                    b.Navigation("Bases");
+
                     b.Navigation("Entries");
                 });
 

@@ -73,7 +73,8 @@ public sealed partial class DocumentEngine
     {
         var errors = new List<string>();
 
-        var entryCount = await _db.DocumentEntries.CountAsync(e => e.DocumentId == doc.Id, ct);
+        var entryCount = await _db.DocumentEntries
+            .CountAsync(e => e.DocumentId == doc.Id && e.Kind == DocumentEntryKind.Position, ct);
         if (entryCount == 0 && doc is not CreditNote && doc is not PaymentReminder)
             errors.Add("Keine Positionen erfasst");
 
@@ -216,6 +217,8 @@ public sealed partial class DocumentEngine
     {
         if (amount <= 0m)
             return DocumentResult.Fail("Betrag muss größer als 0 sein.");
+        if (!Enum.IsDefined(method))
+            return DocumentResult.Fail("Unbekannte Zahlungsart.");
 
         var invoice = await _db.Documents.OfType<Invoice>()
             .FirstOrDefaultAsync(i => i.Id == invoiceId, ct);
@@ -229,7 +232,7 @@ public sealed partial class DocumentEngine
         _db.Payments.Add(new Payment
         {
             InvoiceId = invoice.Id,
-            Amount = amount,
+            Amount = Money.Round(amount),
             PaidDateUtc = ViennaTime.ToUtc(paidDateVienna),
             Method = method,
             Reference = reference,
@@ -274,6 +277,7 @@ public sealed partial class DocumentEngine
         PaymentMethod.Cash => "Bar",
         PaymentMethod.Card => "Karte",
         PaymentMethod.DirectDebit => "SEPA-Lastschrift",
+        PaymentMethod.CashDiscount => "Skonto",
         _ => "Sonstige"
     };
 }

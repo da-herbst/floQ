@@ -2,17 +2,26 @@ using floQ.Domain.Tenants;
 
 namespace floQ.Domain.Billing;
 
+/// <summary>Art einer Belegzeile: Leistung oder materialisierte Minderungszeile.</summary>
+public enum DocumentEntryKind
+{
+    Position = 0,
+    Reduction = 1
+}
+
 /// <summary>
-/// Belegposition — EINE Tabelle für alle Belegtypen (Vereinfachung gegenüber
-/// batOS' per-Typ-Entry-Tabellen; der TPH-Parent ist ohnehin eine Tabelle).
-/// Positionen sind Freitext-fähig — kein Artikel-Zwang (floQ-Entscheidung:
-/// Onboarding ohne Stammdaten-Pflicht).
+/// Belegzeile — EINE Tabelle für alle Belegtypen. Positionen sind Freitext-fähig
+/// — kein Artikel-Zwang (floQ-Entscheidung: Onboarding ohne Stammdaten-Pflicht).
 ///
-/// Rabattzeilen: <see cref="ParentEntryIndex"/> referenziert den Voll-Array-
-/// Index der Hauptposition (batOS-Konvention); Rabatt-UnitPrice ist negativ.
+/// <see cref="Kind"/> trennt Leistung (<see cref="DocumentEntryKind.Position"/>) und
+/// materialisierte Minderungszeile (<see cref="DocumentEntryKind.Reduction"/>, je
+/// USt-Satz der Basen eine, Betrag eingefroren). Die Definition der Minderung
+/// (Prozent/Festbetrag, Basen) steht in <see cref="DocumentReduction"/> — Beziehungen
+/// sind Fremdschlüssel, keine Array-Indizes (batOS-Belegmodell 2026-10/11).
+/// Reihenfolge am Beleg ist <see cref="SortOrder"/>, nie die Id.
 ///
 /// Tenant-scoped (denormalisiert zusätzlich zum Parent): Direktabfragen auf
-/// Positionen sind damit ebenfalls automatisch tenant-isoliert.
+/// Zeilen sind damit ebenfalls automatisch tenant-isoliert.
 /// </summary>
 public class DocumentEntry : TenantScopedEntity
 {
@@ -20,6 +29,8 @@ public class DocumentEntry : TenantScopedEntity
 
     public int DocumentId { get; set; }
     public Document Document { get; set; } = null!;
+
+    public DocumentEntryKind Kind { get; set; } = DocumentEntryKind.Position;
 
     public string Description { get; set; } = "";
     public decimal Quantity { get; set; }
@@ -32,14 +43,12 @@ public class DocumentEntry : TenantScopedEntity
     /// <summary>Einheit als Freitext ("Std.", "Stk.", "pauschal", …).</summary>
     public string Unit { get; set; } = "";
 
-    /// <summary>Rabattzeile: Voll-Array-Index der Hauptposition (null = Hauptposition).</summary>
-    public int? ParentEntryIndex { get; set; }
-
-    /// <summary>Eingabemodus der Rabattzeile: null = Euro, Wert = Prozent.</summary>
-    public decimal? DiscountPercent { get; set; }
+    /// <summary>Nur <see cref="DocumentEntryKind.Reduction"/>: die Minderung, die diese Zeile materialisiert.</summary>
+    public int? ReductionId { get; set; }
+    public DocumentReduction? Reduction { get; set; }
 
     public int SortOrder { get; set; }
 
     public decimal Net => Quantity * UnitPrice;
-    public bool IsDiscount => ParentEntryIndex.HasValue;
+    public bool IsReduction => Kind == DocumentEntryKind.Reduction;
 }

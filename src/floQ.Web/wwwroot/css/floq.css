@@ -522,6 +522,30 @@ a.kpi:hover .kpi-value { color: #000; }
 .entries-table td.pad-desc input { flex: 1; }
 .entries-table tr.row-discount input { font-size: 13px; color: var(--ink-2); }
 .entries-table tr.row-discount td.net { font-size: 13px; }
+.entries-table td.pad-desc.flat { padding-left: 0; }
+.entries-table select.mode {
+    width: 100%;
+    border: 0;
+    border-bottom: 1px solid var(--line-2);
+    background: none;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--ink-2);
+    padding: 0 0 6px;
+    border-radius: 0;
+}
+.entries-table select.mode:focus { outline: none; border-bottom-color: var(--ink); }
+/* Abschnitt „Rabatte auf den ganzen Beleg" innerhalb der Tabelle. */
+.entries-table tr.row-section td {
+    padding: 22px 0 8px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+.entries-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-top: 16px; }
+.entries-hint { font-size: 12.5px; color: var(--muted); }
 
 /* Summen-Box. */
 .totals-box { width: 340px; margin-left: auto; margin-top: 28px; }

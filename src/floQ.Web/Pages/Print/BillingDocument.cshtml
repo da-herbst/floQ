@@ -13,6 +13,8 @@
 }
 
 @functions {
+    /// <summary>Menge mit 2–4 Nachkommastellen (batOS FormatQuantity).</summary>
+    static string FormatQuantity(decimal q) => q.ToString("#,##0.00##");
     static string Inv(double? v) => (v ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture);
     static string FormatIban(string? iban) => string.IsNullOrWhiteSpace(iban) ? "" :
         string.Join(" ", System.Text.RegularExpressions.Regex.Matches(iban.Replace(" ", ""), ".{1,4}").Select(m => m.Value));
@@ -204,7 +206,7 @@
 
     @* ── Positionstabelle (Fließ-Layout: paginiert sauber über Seiten) ── *@
     @{ var table = Model.GetItem("Table"); }
-    @if (table != null && Model.Entries.Any())
+    @if (table != null && Model.Groups.Any())
     {
         <div class="doc-flow" style="@FlowStyle(table)">
             <table class="doc-items-table">
@@ -217,35 +219,32 @@
                         @if (Model.IsVisible("TableColTotal")) { <th class="col-total">Netto</th> }
                     </tr>
                 </thead>
-                @* Eine tbody-Gruppe pro Hauptposition inkl. ihrer Rabattzeilen —
+                @* Eine tbody-Gruppe pro Position inkl. ihrer Positionsrabatte —
                    break-inside:avoid hält die Gruppe beim Seitenumbruch zusammen. *@
-                @{ var pos = 1; var idx = 0; }
-                @while (idx < Model.Entries.Count)
+                @{ var pos = 1; }
+                @foreach (var group in Model.Groups)
                 {
-                    var main = Model.Entries[idx];
-                    idx++;
-                    var discs = Model.Entries.Skip(idx).TakeWhile(e => e.IsDiscount).ToList();
-                    idx += discs.Count;
+                    var main = group.Position;
                     <tbody class="entry-group">
                         <tr>
                             @if (Model.IsVisible("TableColPos")) { <td class="col-pos">@($"{pos++}.")</td> }
                             @if (Model.IsVisible("TableColDesc")) { <td class="col-desc">@main.Description</td> }
                             @if (Model.IsVisible("TableColPrice")) { <td class="col-price">@main.UnitPrice.ToString("N2") €</td> }
-                            @if (Model.IsVisible("TableColQty")) { <td class="col-qty">@main.Quantity.ToString("N2") @main.Unit</td> }
+                            @if (Model.IsVisible("TableColQty")) { <td class="col-qty">@FormatQuantity(main.Quantity) @main.Unit</td> }
                             @if (Model.IsVisible("TableColTotal")) { <td class="col-total">@main.Net.ToString("N2") €</td> }
                         </tr>
-                        @foreach (var disc in discs)
+                        @foreach (var disc in group.Reductions)
                         {
                             <tr class="discount-row">
                                 @if (Model.IsVisible("TableColPos")) { <td class="col-pos"></td> }
                                 @if (Model.IsVisible("TableColDesc")) {
                                     <td class="col-desc discount-desc">
                                         <span class="discount-prefix">•</span>
-                                        @disc.Description @disc.DiscountValueLabel
+                                        @disc.Description @disc.ValueLabel
                                     </td>
                                 }
-                                @if (Model.IsVisible("TableColPrice")) { <td class="col-price">@disc.UnitPrice.ToString("N2") €</td> }
-                                @if (Model.IsVisible("TableColQty")) { <td class="col-qty">@disc.Quantity.ToString("N2") @disc.Unit</td> }
+                                @if (Model.IsVisible("TableColPrice")) { <td class="col-price"></td> }
+                                @if (Model.IsVisible("TableColQty")) { <td class="col-qty"></td> }
                                 @if (Model.IsVisible("TableColTotal")) { <td class="col-total">@disc.Net.ToString("N2") €</td> }
                             </tr>
                         }
@@ -253,8 +252,19 @@
                 }
             </table>
 
-            @* ── Summen: Netto → USt je Satz → Brutto ── *@
+            @* ── Summen: Zwischensumme → abzgl. Rabatt → Netto → USt je Satz → Brutto ── *@
             <div class="doc-totals">
+                @if (Model.HasReductions)
+                {
+                    <div class="doc-totals-row">
+                        <span>Zwischensumme</span>
+                        <span>@Model.Subtotal.ToString("N2") €</span>
+                    </div>
+                    <div class="doc-totals-row">
+                        <span>abzgl. Rabatt</span>
+                        <span>@Model.ReductionTotal.ToString("N2") €</span>
+                    </div>
+                }
                 @if (Model.IsVisible("TotalNet"))
                 {
                     <div class="doc-totals-row" style="font-weight:600;">
@@ -267,16 +277,13 @@
                    Positions-Steuersätzen). *@
                 @if (Model.IsVisible("TotalVat"))
                 {
-                    var isExempt = Model.Document.ReverseChargeMode != ReverseChargeMode.None;
-                    var positiveGroups = Model.Entries.GroupBy(e => e.VatRate).Where(g => g.Key > 0).OrderByDescending(g => g.Key).ToList();
-                    if (!isExempt && positiveGroups.Any())
+                    if (Model.VatGroups.Count > 0)
                     {
-                        foreach (var group in positiveGroups)
+                        foreach (var group in Model.VatGroups)
                         {
-                            var vatAmount = group.Sum(e => e.Net * group.Key / 100);
                             <div class="doc-totals-row">
-                                <span>zzgl. Umsatzsteuer @group.Key.ToString("N0") %</span>
-                                <span>@vatAmount.ToString("N2") €</span>
+                                <span>zzgl. Umsatzsteuer @group.Rate.ToString("0.##") %</span>
+                                <span>@group.Vat.ToString("N2") €</span>
                             </div>
                         }
                     }

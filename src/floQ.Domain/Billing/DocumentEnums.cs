@@ -50,7 +50,42 @@ public enum PaymentMethod
     Cash = 2,
     Card = 3,
     DirectDebit = 4,
+
+    /// <summary>Skonto, den der Kunde abgezogen hat: Erlösminderung, kein Geldeingang —
+    /// gleicht die Rechnung aus, zählt aber nie als Zahlungseingang (batOS 2026-11-11).</summary>
+    CashDiscount = 5,
+
     Other = 99
+}
+
+/// <summary>Bezahlt-Zustand einer Ausgangsrechnung — immer abgeleitet, nie gespeichert.</summary>
+public enum InvoicePaymentState
+{
+    Open = 0,
+    PartiallyPaid = 1,
+    Paid = 2,
+    Overpaid = 3
+}
+
+/// <summary>Die EINE Regel für den Zahlungsstand einer Rechnung (batOS-Letztstand):
+/// Saldo = Brutto − wirksame Gutschriften; Zahlungen (Skonto eingeschlossen) gegen
+/// den Saldo; Rest negativ = Guthaben des Kunden.</summary>
+public static class InvoiceSettlement
+{
+    public static decimal Saldo(decimal gross, decimal effectiveCreditNotes) => Money.Round(gross - effectiveCreditNotes);
+
+    public static decimal Remaining(decimal saldo, decimal paid) => Money.Round(saldo - paid);
+
+    public static InvoicePaymentState StateOf(decimal saldo, decimal paid)
+    {
+        if (paid <= 0m) return InvoicePaymentState.Open;
+        if (paid < saldo) return InvoicePaymentState.PartiallyPaid;
+        if (paid == saldo) return InvoicePaymentState.Paid;
+        return InvoicePaymentState.Overpaid;
+    }
+
+    /// <summary>Zahlungsarten, die kein Geld sind (Skonto): gleichen aus, sind aber kein Eingang.</summary>
+    public static bool IsMoney(PaymentMethod method) => method != PaymentMethod.CashDiscount;
 }
 
 /// <summary>Sales-Zustand eines Angebots (unabhängig vom Beleg-Lebenszyklus).</summary>

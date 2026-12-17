@@ -47,6 +47,8 @@ public class AppDbContext(
     // Beleg-Domäne (TPH: eine Documents-Tabelle für alle 5 Subtypen)
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<DocumentEntry> DocumentEntries => Set<DocumentEntry>();
+    public DbSet<DocumentReduction> DocumentReductions => Set<DocumentReduction>();
+    public DbSet<DocumentReductionBase> DocumentReductionBases => Set<DocumentReductionBase>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<ReminderInvoice> ReminderInvoices => Set<ReminderInvoice>();
     public DbSet<Customer> Customers => Set<Customer>();
@@ -162,13 +164,52 @@ public class AppDbContext(
         modelBuilder.Entity<DocumentEntry>(b =>
         {
             b.HasKey(e => e.Id);
+            // Alternativschlüssel (Id, DocumentId): Ziel der belegtreuen Composite-FK
+            // der Minderungs-Basen — eine Basis aus einem fremden Beleg ist unmöglich.
+            b.HasAlternateKey(e => new { e.Id, e.DocumentId });
             b.Property(e => e.Description).HasMaxLength(1024);
             b.Property(e => e.Quantity).HasPrecision(18, 4);
             b.Property(e => e.UnitPrice).HasPrecision(18, 4);
             b.Property(e => e.VatRate).HasPrecision(5, 2);
-            b.Property(e => e.DiscountPercent).HasPrecision(5, 2);
             b.Property(e => e.Unit).HasMaxLength(32);
             b.HasIndex(e => e.DocumentId);
+            b.HasIndex(e => e.ReductionId);
+            // Zeile einer Minderung hängt an ihrer Definition: Minderung weg → Zeilen weg.
+            b.HasOne(e => e.Reduction).WithMany(r => r.Entries)
+                .HasForeignKey(e => e.ReductionId).OnDelete(DeleteBehavior.Cascade);
+            // Wächter: Leistung ohne Minderung; Minderungszeile mit Minderung und Betrag ≤ 0.
+            b.ToTable(t => t.HasCheckConstraint("CK_DocumentEntries_Kind",
+                "(\"Kind\" = 0 AND \"ReductionId\" IS NULL) OR (\"Kind\" = 1 AND \"ReductionId\" IS NOT NULL AND \"UnitPrice\" <= 0)"));
+        });
+
+        modelBuilder.Entity<DocumentReduction>(b =>
+        {
+            b.HasKey(r => r.Id);
+            b.HasAlternateKey(r => new { r.Id, r.DocumentId });
+            b.Property(r => r.Percent).HasPrecision(7, 4);
+            b.Property(r => r.FixedAmount).HasPrecision(18, 2);
+            b.Property(r => r.VatRate).HasPrecision(5, 2);
+            b.Property(r => r.Label).HasMaxLength(256);
+            b.HasOne(r => r.Document).WithMany(d => d.Reductions)
+                .HasForeignKey(r => r.DocumentId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(r => r.DocumentId);
+            b.ToTable(t => t.HasCheckConstraint("CK_DocumentReductions_Mode",
+                "(\"Mode\" = 1 AND \"Percent\" IS NOT NULL AND \"Percent\" >= 0 AND \"FixedAmount\" IS NULL) OR " +
+                "(\"Mode\" = 2 AND \"FixedAmount\" IS NOT NULL AND \"FixedAmount\" >= 0 AND \"Percent\" IS NULL)"));
+        });
+
+        modelBuilder.Entity<DocumentReductionBase>(b =>
+        {
+            b.HasKey(rb => new { rb.ReductionId, rb.BaseEntryId });
+            b.HasOne(rb => rb.Reduction).WithMany(r => r.Bases)
+                .HasForeignKey(rb => new { rb.ReductionId, rb.DocumentId })
+                .HasPrincipalKey(r => new { r.Id, r.DocumentId })
+                .OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(rb => rb.BaseEntry).WithMany()
+                .HasForeignKey(rb => new { rb.BaseEntryId, rb.DocumentId })
+                .HasPrincipalKey(e => new { e.Id, e.DocumentId })
+                .OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(rb => new { rb.BaseEntryId, rb.DocumentId });
         });
 
         modelBuilder.Entity<Payment>(b =>

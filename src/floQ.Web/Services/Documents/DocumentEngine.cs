@@ -189,7 +189,8 @@ public sealed partial class DocumentEngine(
     public async Task<DocumentResult> CreateCancellationFromInvoiceAsync(int originalInvoiceId, Guid userId, CancellationToken ct = default)
     {
         var invoice = await _db.Documents.OfType<Invoice>()
-            .Include(i => i.Entries.OrderBy(e => e.SortOrder))
+            .Include(i => i.Entries)
+            .Include(i => i.Reductions).ThenInclude(r => r.Bases)
             .AsNoTracking()
             .FirstOrDefaultAsync(i => i.Id == originalInvoiceId, ct);
 
@@ -208,7 +209,6 @@ public sealed partial class DocumentEngine(
         var doc = new CancellationInvoice
         {
             Date = ViennaTime.ToUtc(ViennaTime.Today),
-            Gross = Money.Round(-invoice.Gross),
             Note = $"Storno zu Rechnung {invoice.Number}",
             Status = DocumentStatus.Draft,
             OriginalInvoiceId = invoice.Id,
@@ -219,18 +219,10 @@ public sealed partial class DocumentEngine(
         CopyReverseCharge(doc, invoice);
         await CopyRecipientFromOriginalAsync(doc, invoice, invoice.CustomerId, ct);
 
-        // Vollstorno: alle Positionen mit gespiegelten (negativen) Mengen übernehmen.
-        doc.Entries = invoice.Entries.Select((e, i) => new DocumentEntry
-        {
-            Description = e.Description,
-            Quantity = -e.Quantity,
-            UnitPrice = e.UnitPrice,
-            VatRate = e.VatRate,
-            Unit = e.Unit,
-            ParentEntryIndex = e.ParentEntryIndex,
-            DiscountPercent = e.DiscountPercent,
-            SortOrder = i
-        }).ToList();
+        // Vollstorno: alle Zeilen samt Minderungen mit gespiegelten (negativen) Mengen —
+        // Beträge bleiben die des Originals, nur das Vorzeichen kippt.
+        CopyLines(invoice, doc, sign: -1);
+        doc.Gross = DocumentTotals.Gross(TotalsOf(doc.Entries), doc.ReverseChargeMode);
 
         _db.Documents.Add(doc);
         await _db.SaveChangesAsync(ct);
@@ -240,7 +232,8 @@ public sealed partial class DocumentEngine(
     public async Task<DocumentResult> CreateCreditNoteFromInvoiceAsync(int originalInvoiceId, Guid userId, CancellationToken ct = default)
     {
         var invoice = await _db.Documents.OfType<Invoice>()
-            .Include(i => i.Entries.OrderBy(e => e.SortOrder))
+            .Include(i => i.Entries)
+            .Include(i => i.Reductions).ThenInclude(r => r.Bases)
             .AsNoTracking()
             .FirstOrDefaultAsync(i => i.Id == originalInvoiceId, ct);
 
@@ -262,20 +255,8 @@ public sealed partial class DocumentEngine(
         CopyReverseCharge(doc, invoice);
         await CopyRecipientFromOriginalAsync(doc, invoice, invoice.CustomerId, ct);
 
-        doc.Entries = invoice.Entries.Select((e, i) => new DocumentEntry
-        {
-            Description = e.Description,
-            Quantity = e.Quantity,
-            UnitPrice = e.UnitPrice,
-            VatRate = e.VatRate,
-            Unit = e.Unit,
-            ParentEntryIndex = e.ParentEntryIndex,
-            DiscountPercent = e.DiscountPercent,
-            SortOrder = i
-        }).ToList();
-
-        doc.Gross = Money.Round(CalculateGross(doc.ReverseChargeMode,
-            doc.Entries.Select(e => (e.Quantity, e.UnitPrice, e.VatRate))));
+        CopyLines(invoice, doc, sign: 1);
+        doc.Gross = DocumentTotals.Gross(TotalsOf(doc.Entries), doc.ReverseChargeMode);
 
         _db.Documents.Add(doc);
         await _db.SaveChangesAsync(ct);
@@ -371,24 +352,22 @@ public sealed partial class DocumentEngine(
     // Gemeinsame Berechnungen / Snapshots
     // ══════════════════════════════════════════════════════════════════
 
-    /// <summary>Brutto aus Positionen — bei Steuerbefreiung ohne USt-Aufschlag
-    /// (Positions-Sätze bleiben gespeichert, wirken nur nicht).</summary>
-    private static decimal CalculateGross(
-        ReverseChargeMode mode, IEnumerable<(decimal Quantity, decimal UnitPrice, decimal VatRate)> entries)
-        => mode != ReverseChargeMode.None
-            ? entries.Sum(e => e.Quantity * e.UnitPrice)
-            : entries.Sum(e => e.Quantity * e.UnitPrice * (1 + e.VatRate / 100m));
+    /// <summary>Wirksame Gutschriften mindern die Forderung erst als Beleg: Entwürfe sind
+    /// noch keine (batOS <c>CreditNote.IsEffective</c>).</summary>
+    private IQueryable<CreditNote> EffectiveCreditNotes
+        => _db.Documents.OfType<CreditNote>()
+            .Where(cn => cn.Status != DocumentStatus.Draft && cn.Status != DocumentStatus.Cancelled);
 
-    /// <summary>Offener Betrag = Brutto − Gutschriften − Zahlungen (batOS-Semantik).</summary>
+    /// <summary>Offener Betrag = Saldo (Brutto − wirksame Gutschriften) − Zahlungen.</summary>
     private async Task<decimal> CalculateOutstandingAsync(Invoice invoice, CancellationToken ct)
     {
-        var creditTotal = await _db.Documents.OfType<CreditNote>()
+        var creditTotal = await EffectiveCreditNotes
             .Where(cn => cn.OriginalInvoiceId == invoice.Id)
             .SumAsync(cn => (decimal?)cn.Gross, ct) ?? 0m;
         var sumPaid = await _db.Payments
             .Where(p => p.InvoiceId == invoice.Id)
             .SumAsync(p => (decimal?)p.Amount, ct) ?? 0m;
-        return Money.Round(invoice.Gross - creditTotal - sumPaid);
+        return InvoiceSettlement.Remaining(InvoiceSettlement.Saldo(invoice.Gross, creditTotal), sumPaid);
     }
 
     /// <summary>Folgebelege müssen die Steuerbefreiung des Originals erben —
