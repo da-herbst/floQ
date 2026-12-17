@@ -1,3 +1,4 @@
+using System.Globalization;
 using Fido2NetLib;
 using floQ.Web.AdminCenter;
 using floQ.Web.Api.V1;
@@ -13,6 +14,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 using Serilog.Formatting.Compact;
+
+// Formatierung serverseitig gerenderter Beträge/Daten (Beleg-PDF, Mails, Razor):
+// immer österreichisch — wie die UI (Intl 'de-AT'), unabhängig von der Container-Locale.
+var deAt = CultureInfo.GetCultureInfo("de-AT");
+CultureInfo.DefaultThreadCurrentCulture = deAt;
+CultureInfo.DefaultThreadCurrentUICulture = deAt;
 
 var builder = WebApplication.CreateBuilder(args);
 
