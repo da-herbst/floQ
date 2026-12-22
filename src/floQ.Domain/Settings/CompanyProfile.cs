@@ -38,6 +38,14 @@ public class CompanyProfile : TenantScopedEntity
     /// <summary>Pfad zu Vektor-Briefpapier unter /uploads/{tenantId}/letterhead/briefpapier.pdf.</summary>
     public string? LetterheadPdfPath { get; set; }
 
+    /// <summary>Beleg-Layout dieses Tenants.</summary>
+    public DocumentTemplate DocumentTemplate { get; set; } = DocumentTemplate.Classic;
+
+    /// <summary>Briefpapier, das tatsächlich gedruckt wird: nur das Standard-Layout
+    /// ist dafür ausgelegt, andere bringen ihr eigenes Druckbild mit.</summary>
+    public string? EffectiveLetterheadPdfPath
+        => DocumentTemplate == DocumentTemplate.Classic ? LetterheadPdfPath : null;
+
     /// <summary>
     /// Kleinunternehmerregelung §6 Abs. 1 Z 27 UStG. Wenn true: keine USt ausweisen,
     /// stattdessen Befreiungs-Hinweis (siehe <see cref="TaxExemptionText"/>).

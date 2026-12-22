@@ -119,6 +119,7 @@ public class AppDbContext(
             b.Property(c => c.VatId).HasMaxLength(32);
             b.Property(c => c.Iban).HasMaxLength(34);
             b.Property(c => c.Bic).HasMaxLength(11);
+            b.Ignore(c => c.EffectiveLetterheadPdfPath);
         });
 
         // ---- Beleg-Domäne ----

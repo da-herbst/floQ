@@ -1,0 +1,100 @@
+/* Beleg-Layout „Minimal" — plakativer Titel, Tabelle rechts, Absender/Empfänger
+   im Fuß. Maße in mm vom Blattrand; Spaltenraster: 23 / 62 / 107,5 mm, Tabelle ab 90 mm.
+   Schrift: Inter Tight (OFL), lokal ausgeliefert — kein externer Request. */
+@font-face { font-family: 'Inter Tight'; font-style: normal; font-weight: 100 900;
+    src: url('/fonts/inter-tight-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: 'Inter Tight'; font-style: normal; font-weight: 100 900;
+    src: url('/fonts/inter-tight-latin.woff2') format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Inter Tight'; font-style: italic; font-weight: 100 900;
+    src: url('/fonts/inter-tight-italic-latin.woff2') format('woff2'); }
+
+.min-doc {
+    --min-accent: #8E2A2E;
+    --min-ink: #0B0B0B;
+    position: relative;
+    width: 210mm;
+    font-family: 'Inter Tight', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-size: 10pt;
+    line-height: 1.35;
+    word-spacing: 0.05em;
+    color: var(--min-ink);
+}
+.min-accent { color: var(--min-accent); font-weight: 700; }
+
+/* Seitenrahmen: thead/tfoot sind leere Abstandhalter, die sich auf jeder Seite
+   wiederholen (Kopfrand bzw. Fuß-Zone). Der Fuß selbst ist fixed und erscheint so
+   auf jeder Seite. Bewusst kein @page-Rand: er würde den Fuß ab Seite 2 verschieben. */
+.min-frame { width: 100%; table-layout: fixed; }
+.min-frame > thead > tr > td { height: 24mm; }
+.min-frame > tfoot > tr > td { height: 48mm; }
+.min-frame > tbody > tr > td { vertical-align: top; }
+
+/* ── Kopf ─────────────────────────────────────────────────── */
+.min-title {
+    padding: 1mm 0 0 22mm;
+    font-size: 60pt;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.035em;
+    white-space: nowrap;
+}
+.min-title.is-long { font-size: 44pt; padding-top: 6mm; }
+.min-meta { display: flex; padding: 4mm 22.7mm 0 23mm; }
+.min-meta > div:nth-child(1) { width: 39mm; }
+.min-meta > div:nth-child(2) { width: 45.5mm; }
+.min-meta > div:nth-child(3) { flex: 1; }
+
+/* ── Tabelle + Summen + Texte ─────────────────────────────── */
+.min-body { padding: 38mm 22.7mm 0 90mm; }
+.min-intro { padding-bottom: 9mm; }
+.min-items { width: 100%; }
+.min-items thead { display: table-header-group; }
+.min-items th {
+    font-weight: 300;
+    font-style: italic;
+    font-size: 8pt;
+    text-align: left;
+    padding: 0 0 2.4mm;
+    border-bottom: 0.3mm solid var(--min-ink);
+    white-space: nowrap;
+}
+.min-items td { padding: 3.4mm 0 0; vertical-align: top; }
+.min-items td + td, .min-items th + th { padding-left: 4mm; }
+.min-items .r { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.min-items .desc { font-weight: 600; }
+.min-items tbody { break-inside: avoid; }
+.min-items .sub td { padding-top: 0.8mm; font-size: 8.5pt; font-weight: 300; }
+
+.min-totals { margin: 13mm 0 0 auto; width: 66mm; break-inside: avoid; }
+.min-totals.is-single { width: 44mm; }
+.min-totals div { display: flex; justify-content: space-between; padding: 0.7mm 0; font-variant-numeric: tabular-nums; }
+.min-totals .total { font-weight: 700; font-size: 11pt; padding-top: 1.6mm; }
+
+.min-texts { padding-top: 12mm; font-size: 9pt; break-inside: avoid; }
+.min-texts p + p { margin-top: 3mm; }
+.min-texts p, .min-intro { white-space: pre-line; }
+
+/* ── Fuß ──────────────────────────────────────────────────── */
+.min-foot {
+    position: fixed;
+    left: 23mm;
+    right: 22.7mm;
+    bottom: 0;
+    height: 42mm;
+    border-top: 1mm solid var(--min-ink);
+    padding-top: 4.5mm;
+    display: flex;
+    font-size: 7.8pt;
+    line-height: 1.38;
+}
+.min-foot > div { overflow-wrap: anywhere; }
+.min-foot > div:nth-child(1) { width: 39mm; padding-right: 3mm; }
+.min-foot > div:nth-child(2) { width: 45.5mm; padding-right: 5mm; }
+.min-foot > div:nth-child(3) { flex: 1; font-weight: 300; }
+.min-foot strong { font-weight: 700; }
+.min-foot .gap { margin-top: 2.6mm; }
+
+@media screen {
+    .min-doc { min-height: 297mm; }
+    .min-foot { position: absolute; }
+}

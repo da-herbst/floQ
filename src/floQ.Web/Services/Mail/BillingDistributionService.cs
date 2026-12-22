@@ -39,8 +39,9 @@ public class BillingDistributionService(
         // PDF-Snapshot rendern (exakt diese Datei liefert später die Landing-Page).
         var tenantId = tenantContext.TenantId;
         string? letterheadFullPath = null;
-        if (!string.IsNullOrWhiteSpace(profile?.LetterheadPdfPath) && storage.Exists(tenantId, profile.LetterheadPdfPath))
-            letterheadFullPath = storage.Resolve(tenantId, profile.LetterheadPdfPath);
+        var letterheadRelPath = profile?.EffectiveLetterheadPdfPath;
+        if (!string.IsNullOrWhiteSpace(letterheadRelPath) && storage.Exists(tenantId, letterheadRelPath))
+            letterheadFullPath = storage.Resolve(tenantId, letterheadRelPath);
 
         var pdfBytes = await htmlToPdf.RenderPdfAsync(
             $"/Print/BillingDocument/{documentId}?tenant={tenantId}",

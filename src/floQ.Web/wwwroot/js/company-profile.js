@@ -10,8 +10,17 @@
         const p = await floqApi.get('/api/v1/company-profile/');
         for (const f of FIELDS) $('f' + f).value = p[f.charAt(0).toLowerCase() + f.slice(1)] || '';
         $('fIsSmallBusiness').checked = p.isSmallBusiness;
+        $('fDocumentTemplate').value = String(p.documentTemplate);
+        renderTemplateNote();
         renderLetterhead(p.hasLetterhead);
     }
+
+    function renderTemplateNote() {
+        $('templateNote').textContent = $('fDocumentTemplate').value === '1'
+            ? 'Großer Titel, Absender und Empfänger im Fuß. Ein Briefpapier wird dabei nicht gedruckt.'
+            : 'Klassischer Geschäftsbrief, auf Wunsch mit Briefpapier.';
+    }
+    $('fDocumentTemplate').addEventListener('change', renderTemplateNote);
 
     function renderLetterhead(has) {
         $('letterheadStatus').textContent = has ? '● HINTERLEGT' : '○ KEINES';
@@ -35,6 +44,7 @@
                 bankName: val('fBankName'),
                 isSmallBusiness: $('fIsSmallBusiness').checked,
                 taxExemptionText: val('fTaxExemptionText'),
+                documentTemplate: Number($('fDocumentTemplate').value),
             });
             floqToast('Firmenprofil gespeichert.');
         } catch (e) { floqToast(e.message, true); }

@@ -170,9 +170,8 @@ public sealed partial class DocumentEngine
 
         // Briefpapier: tenant-relativer Pfad aus dem CompanyProfile.
         string? letterheadFullPath = null;
-        var letterheadRelPath = await _db.CompanyProfiles
-            .Select(p => p.LetterheadPdfPath)
-            .FirstOrDefaultAsync(ct);
+        var profile = await _db.CompanyProfiles.AsNoTracking().FirstOrDefaultAsync(ct);
+        var letterheadRelPath = profile?.EffectiveLetterheadPdfPath;
         if (!string.IsNullOrWhiteSpace(letterheadRelPath) && _storage.Exists(tenantId, letterheadRelPath))
             letterheadFullPath = _storage.Resolve(tenantId, letterheadRelPath);
 

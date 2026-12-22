@@ -1,5 +1,6 @@
 @page "{id:int}"
 @using floQ.Domain.Billing
+@using floQ.Domain.Settings
 @using floQ.Web.Services.Time
 @model floQ.Web.Pages.Print.BillingDocumentModel
 @{
@@ -9,15 +10,26 @@
 }
 
 @section Styles {
-    <link rel="stylesheet" asp-append-version="true" href="~/css/print-billing.css" />
+    @if (Model.Template == DocumentTemplate.Minimal)
+    {
+        <link rel="stylesheet" asp-append-version="true" href="~/css/print-minimal.css" />
+    }
+    else
+    {
+        <link rel="stylesheet" asp-append-version="true" href="~/css/print-billing.css" />
+    }
+}
+
+@if (Model.Template == DocumentTemplate.Minimal)
+{
+    <partial name="_BillingDocumentMinimal" model="Model" />
+    return;
 }
 
 @functions {
     /// <summary>Menge mit 2–4 Nachkommastellen (batOS FormatQuantity).</summary>
     static string FormatQuantity(decimal q) => q.ToString("#,##0.00##");
     static string Inv(double? v) => (v ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture);
-    static string FormatIban(string? iban) => string.IsNullOrWhiteSpace(iban) ? "" :
-        string.Join(" ", System.Text.RegularExpressions.Regex.Matches(iban.Replace(" ", ""), ".{1,4}").Select(m => m.Value));
 
     string ItemStyle(BillingLayoutItem? item)
     {
@@ -383,7 +395,7 @@
                     </div>
                     <div style="flex: 1; text-align: right;">
                         @if (Model.IsVisible("FooterContact") && !string.IsNullOrWhiteSpace(own.Email)) { <div>@own.Email</div> }
-                        @if (fHasBank) { <div>IBAN @FormatIban(own.Iban)</div> }
+                        @if (fHasBank) { <div>IBAN @floQ.Web.Pages.Print.BillingDocumentModel.FormatIban(own.Iban)</div> }
                     </div>
                 </div>
             </div>

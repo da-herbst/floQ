@@ -1,3 +1,4 @@
+using floQ.Domain.Settings;
 using floQ.Web.Data;
 using floQ.Web.Services.Storage;
 using floQ.Web.Tenancy;
@@ -42,12 +43,16 @@ public static class CompanyProfileApi
                 profile.BankName,
                 profile.IsSmallBusiness,
                 profile.TaxExemptionText,
+                profile.DocumentTemplate,
                 HasLetterhead = !string.IsNullOrEmpty(profile.LetterheadPdfPath)
             });
         });
 
         api.MapPut("/", async (AppDbContext db, [FromBody] UpdateProfileRequest req, CancellationToken ct) =>
         {
+            if (req.DocumentTemplate is { } template && !Enum.IsDefined(template))
+                return Fail("Unbekanntes Beleg-Layout.");
+
             var profile = await db.CompanyProfiles.FirstOrDefaultAsync(ct);
             if (profile is null) return Fail("Kein Firmenprofil vorhanden.", 404);
 
@@ -65,6 +70,8 @@ public static class CompanyProfileApi
             profile.BankName = Trimmed(req.BankName);
             profile.IsSmallBusiness = req.IsSmallBusiness;
             profile.TaxExemptionText = Trimmed(req.TaxExemptionText);
+            // Optional im Vertrag: fehlt das Feld, bleibt das gewählte Layout.
+            profile.DocumentTemplate = req.DocumentTemplate ?? profile.DocumentTemplate;
             profile.UpdatedAtUtc = DateTime.UtcNow;
 
             await db.SaveChangesAsync(ct);
@@ -119,5 +126,6 @@ public static class CompanyProfileApi
         string LegalName, string Street, string ZipCode, string City, string? CountryCode,
         string? VatId, string? Email, string? Phone, string? Website,
         string? Iban, string? Bic, string? BankName,
-        bool IsSmallBusiness, string? TaxExemptionText);
+        bool IsSmallBusiness, string? TaxExemptionText,
+        DocumentTemplate? DocumentTemplate = null);
 }
