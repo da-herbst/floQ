@@ -32,7 +32,7 @@ public class CompanyProfile : TenantScopedEntity
     public string? Bic { get; set; }
     public string? BankName { get; set; }
 
-    /// <summary>Pfad zu Logo unter /uploads/{tenantId}/branding/logo.{ext}.</summary>
+    /// <summary>Pfad zu Logo unter /uploads/{tenantId}/branding/logo.{ext}. Druckt das Layout „Minimal".</summary>
     public string? LogoPath { get; set; }
 
     /// <summary>Pfad zu Vektor-Briefpapier unter /uploads/{tenantId}/letterhead/briefpapier.pdf.</summary>
@@ -45,6 +45,15 @@ public class CompanyProfile : TenantScopedEntity
     /// ist dafür ausgelegt, andere bringen ihr eigenes Druckbild mit.</summary>
     public string? EffectiveLetterheadPdfPath
         => DocumentTemplate == DocumentTemplate.Classic ? LetterheadPdfPath : null;
+
+    /// <summary>Pflichtangaben des Ausstellers (§11 UStG), die auf dem Beleg fehlen
+    /// würden. Mit Briefpapier leer: dort steht der Absender auf dem Papier.</summary>
+    public IReadOnlyList<string> GetMissingSenderFields()
+    {
+        if (!string.IsNullOrWhiteSpace(EffectiveLetterheadPdfPath)) return [];
+        return new[] { ("Name", LegalName), ("Straße", Street), ("PLZ", ZipCode), ("Ort", City) }
+            .Where(f => string.IsNullOrWhiteSpace(f.Item2)).Select(f => f.Item1).ToList();
+    }
 
     /// <summary>
     /// Kleinunternehmerregelung §6 Abs. 1 Z 27 UStG. Wenn true: keine USt ausweisen,

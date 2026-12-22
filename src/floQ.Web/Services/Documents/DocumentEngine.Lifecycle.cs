@@ -78,6 +78,12 @@ public sealed partial class DocumentEngine
         if (entryCount == 0 && doc is not CreditNote && doc is not PaymentReminder)
             errors.Add("Keine Positionen erfasst");
 
+        // §11 UStG: ohne Name und Anschrift des Ausstellers ist der Beleg ungültig.
+        var profile = await _db.CompanyProfiles.AsNoTracking().FirstOrDefaultAsync(ct);
+        var missingSender = profile?.GetMissingSenderFields() ?? ["Firmenprofil"];
+        if (missingSender.Count > 0)
+            errors.Add($"Absender unvollständig, bitte im Firmenprofil ergänzen ({string.Join(", ", missingSender)})");
+
         // Autarker Beleg: der Snapshot ist die Wahrheit fürs PDF — ohne Empfänger
         // kein Abschluss (Kunde allein genügt nicht mehr, der Snapshot wird beim
         // Speichern aus dem Kundenstamm befüllt).

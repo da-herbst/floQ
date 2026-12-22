@@ -44,6 +44,7 @@ public static class CompanyProfileApi
                 profile.IsSmallBusiness,
                 profile.TaxExemptionText,
                 profile.DocumentTemplate,
+                MissingSenderFields = profile.GetMissingSenderFields(),
                 HasLetterhead = !string.IsNullOrEmpty(profile.LetterheadPdfPath)
             });
         });

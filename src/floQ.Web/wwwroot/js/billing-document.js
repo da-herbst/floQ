@@ -485,7 +485,16 @@
     }
 
     // ── Vorschau ────────────────────────────────────────────────────────
+    /* Fehlende Absenderdaten schon in der Vorschau melden, nicht erst beim Abschluss. */
+    async function renderSenderHint() {
+        const { missingSenderFields: missing } = await floqApi.get('/api/v1/company-profile/');
+        $('senderHintText').textContent = `Dein Absender ist unvollständig: ${missing.join(', ')}.`;
+        $('senderHint').hidden = missing.length === 0;
+    }
+
     function refreshPreview() {
+        $('layoutLink').href = `/Settings/DocumentLayout?documentId=${docId}`;
+        renderSenderHint().catch(e => floqToast(e.message, true));
         floqPdfFrame($('previewFrame'), $('previewLoading'), `/api/v1/documents/${docId}/pdf?ts=${Date.now()}`);
     }
 
