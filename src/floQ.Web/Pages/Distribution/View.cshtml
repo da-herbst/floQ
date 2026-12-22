@@ -27,10 +27,14 @@
             <a class="pub-dl" href="/d?handler=Download&t=@Uri.EscapeDataString(Model.Token)">PDF herunterladen</a>
         </header>
         <main class="pub-main">
-            <iframe class="pub-frame" src="/d?handler=Pdf&t=@Uri.EscapeDataString(Model.Token)#toolbar=0" title="@Model.DocumentTypeName"></iframe>
+            <div class="pub-frame-wrap">
+                <div class="preview-loading" id="pubStatus">PDF wird geladen …</div>
+                <iframe class="pub-frame" data-pdf-src="/d?handler=Pdf&t=@Uri.EscapeDataString(Model.Token)" data-pdf-status="pubStatus" title="@Model.DocumentTypeName"></iframe>
+            </div>
         </main>
         <footer class="pub-foot">@Model.CompanyName@(string.IsNullOrEmpty(Model.CompanyEmail) ? "" : $" · {Model.CompanyEmail}")</footer>
     </div>
+    <script src="~/js/pdf-frame.js" asp-append-version="true"></script>
 }
 else
 {

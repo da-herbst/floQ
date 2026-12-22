@@ -734,7 +734,9 @@ a.kpi:hover .kpi-value { color: #000; }
     border: 1px solid var(--ink); font-size: 14px; font-weight: 600; }
 .pub-dl:hover { background: var(--fill); }
 .pub-main { flex: 1; display: flex; justify-content: center; padding: 40px 24px; }
-.pub-frame { width: 100%; max-width: 900px; height: calc(100vh - 180px); min-height: 500px;
+.pub-frame-wrap { position: relative; width: 100%; max-width: 900px; }
+.pub-frame-wrap .preview-loading { inset: 0; }
+.pub-frame { width: 100%; height: calc(100vh - 180px); min-height: 500px;
     border: 1px solid var(--line); background: #fff; display: block; }
 .pub-foot { text-align: center; font-size: 12.5px; color: var(--muted-2); padding: 24px; }
 .pub-msg { margin: auto; background: var(--card); border: 1px solid var(--line);

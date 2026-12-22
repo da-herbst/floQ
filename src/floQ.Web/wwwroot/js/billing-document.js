@@ -471,10 +471,7 @@
 
     // ── Vorschau ────────────────────────────────────────────────────────
     function refreshPreview() {
-        $('previewLoading').style.display = 'flex';
-        const frame = $('previewFrame');
-        frame.onload = () => { $('previewLoading').style.display = 'none'; };
-        frame.src = `/api/v1/documents/${docId}/pdf?ts=${Date.now()}#toolbar=0`;
+        floqPdfFrame($('previewFrame'), $('previewLoading'), `/api/v1/documents/${docId}/pdf?ts=${Date.now()}`);
     }
 
     // ── Lebenszyklus ────────────────────────────────────────────────────
