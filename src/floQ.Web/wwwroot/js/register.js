@@ -16,8 +16,9 @@
         status.textContent = '';
         status.className = 'auth-status';
 
-        const email = form.email.value.trim();
-        const displayName = form.displayName.value.trim();
+        // Eingeloggt fehlen Mail und Anzeigename — der Server nimmt das eigene Konto.
+        const email = form.elements.email?.value.trim() ?? '';
+        const displayName = form.elements.displayName?.value.trim() ?? '';
         const credentialName = form.credentialName.value.trim();
 
         try {

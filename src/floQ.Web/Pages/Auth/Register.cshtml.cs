@@ -1,8 +1,10 @@
+using System.Security.Claims;
 using Fido2NetLib;
 using floQ.Web.Auth;
 using floQ.Web.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.Extensions.Options;
 
 namespace floQ.Web.Pages.Auth;
 
@@ -10,9 +12,17 @@ namespace floQ.Web.Pages.Auth;
 public class RegisterModel(
     IPasskeyService passkeys,
     AppDbContext db,
+    IOptions<RegistrationOptions> registration,
     ILogger<RegisterModel> log) : PageModel
 {
     private const string SessionKey = "fido2.register.options";
+
+    /// <summary>Eingeloggt: die Seite legt einen weiteren Passkey fürs eigene Konto an.</summary>
+    public Guid? CurrentUserId =>
+        User.Identity?.IsAuthenticated == true
+        && Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+
+    public bool RegistrationOpen => registration.Value.Enabled;
 
     public void OnGet() { /* Form-Render, JS macht den Rest */ }
 
@@ -27,7 +37,7 @@ public class RegisterModel(
     {
         try
         {
-            var options = await passkeys.BeginRegistrationAsync(req.Email, req.DisplayName, ct);
+            var options = await passkeys.BeginRegistrationAsync(req.Email, req.DisplayName, CurrentUserId, ct);
             HttpContext.Session.SetString(SessionKey, options.ToJson());
             return new JsonResult(new { success = true, data = options });
         }
@@ -54,7 +64,7 @@ public class RegisterModel(
             var options = CredentialCreateOptions.FromJson(optionsJson);
 
             var userId = await passkeys.CompleteRegistrationAsync(
-                req.Attestation, options, req.CredentialName, ct);
+                req.Attestation, options, req.CredentialName, CurrentUserId, ct);
 
             HttpContext.Session.Remove(SessionKey);
             await SignInService.SignInAsync(HttpContext, db, userId, ct);

@@ -1,7 +1,10 @@
 @page "/auth/register"
 @model floQ.Web.Pages.Auth.RegisterModel
 @{
-    ViewData["Title"] = "Registrieren — floq";
+    var addPasskey = Model.CurrentUserId is not null;
+    var showForm = addPasskey || Model.RegistrationOpen;
+    var heading = addPasskey ? "Passkey hinzufügen" : "Registrieren";
+    ViewData["Title"] = $"{heading} — floq";
     Layout = null;
 }
 <!DOCTYPE html>
@@ -21,10 +24,25 @@
                 <span>floq</span>
             </a>
 
-            <h1 class="auth-title">Registrieren</h1>
-            <p class="auth-lead">Ein Passkey statt Passwort — dein Gerät übernimmt das.</p>
+            <h1 class="auth-title">@heading</h1>
+            @if (addPasskey)
+            {
+                <p class="auth-lead">Ein weiterer Passkey für dein Konto, angemeldet als @User.Identity!.Name.</p>
+            }
+            else if (Model.RegistrationOpen)
+            {
+                <p class="auth-lead">Ein Passkey statt Passwort — dein Gerät übernimmt das.</p>
+            }
+            else
+            {
+                <p class="auth-lead">Die Registrierung ist derzeit geschlossen.</p>
+            }
 
+            @if (showForm)
+            {
             <form id="register-form" class="auth-form" novalidate>
+                @if (!addPasskey)
+                {
                 <div class="field">
                     <label for="email">E-Mail</label>
                     <input type="email" name="email" id="email" required autocomplete="email" />
@@ -33,6 +51,7 @@
                     <label for="displayName">Anzeigename</label>
                     <input type="text" name="displayName" id="displayName" required autocomplete="name" />
                 </div>
+                }
                 <div class="field">
                     <label for="credentialName">Passkey-Bezeichnung</label>
                     <input type="text" name="credentialName" id="credentialName" placeholder="z. B. MacBook Touch ID" />
@@ -41,12 +60,23 @@
             </form>
 
             <div id="status" class="auth-status" role="status" aria-live="polite"></div>
+            }
 
-            <p class="auth-alt" style="margin-top:52px">Schon dabei? <a href="/auth/login">Anmelden</a></p>
+            @if (addPasskey)
+            {
+                <p class="auth-alt" style="margin-top:52px"><a href="/">Zurück</a></p>
+            }
+            else
+            {
+                <p class="auth-alt" style="margin-top:52px">Schon dabei? <a href="/auth/login">Anmelden</a></p>
+            }
         </div>
     </main>
 
+    @if (showForm)
+    {
     <script src="~/js/webauthn.js" asp-append-version="true"></script>
     <script src="~/js/register.js" asp-append-version="true"></script>
+    }
 </body>
 </html>

@@ -1,5 +1,6 @@
 @page
 @model IndexModel
+@inject Microsoft.Extensions.Options.IOptions<floQ.Web.Auth.RegistrationOptions> Registration
 @{
     ViewData["Title"] = "floq — nur Cash is’ fesch";
     Layout = null;
@@ -26,12 +27,16 @@
                 @if (User.Identity?.IsAuthenticated == true)
                 {
                     <a class="primary" href="/Billing">Zur App</a>
+                    <a href="/auth/register">Passkey hinzufügen</a>
                     <a href="/auth/logout">Angemeldet als @User.Identity.Name · Abmelden</a>
                 }
                 else
                 {
                     <a class="primary" href="/auth/login">Anmelden</a>
-                    <a href="/auth/register">Registrieren</a>
+                    @if (Registration.Value.Enabled)
+                    {
+                        <a href="/auth/register">Registrieren</a>
+                    }
                 }
             </div>
         </div>

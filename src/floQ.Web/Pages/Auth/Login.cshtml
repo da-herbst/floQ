@@ -1,5 +1,6 @@
 @page "/auth/login"
 @model floQ.Web.Pages.Auth.LoginModel
+@inject Microsoft.Extensions.Options.IOptions<floQ.Web.Auth.RegistrationOptions> Registration
 @{
     ViewData["Title"] = "Anmelden — floq";
     Layout = null;
@@ -44,7 +45,10 @@
             <div id="status" class="auth-status" role="status" aria-live="polite"></div>
 
             <p class="auth-alt" style="margin-top:32px"><a href="#" id="code-toggle">Kein Passkey zur Hand? Code per E-Mail anfordern</a></p>
-            <p class="auth-alt" style="margin-top:12px">Noch kein Konto? <a href="/auth/register">Registrieren</a></p>
+            @if (Registration.Value.Enabled)
+            {
+                <p class="auth-alt" style="margin-top:12px">Noch kein Konto? <a href="/auth/register">Registrieren</a></p>
+            }
         </div>
     </main>
 

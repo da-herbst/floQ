@@ -108,6 +108,9 @@ builder.Services.AddFido2(options =>
     options.TimestampDriftTolerance = 300_000;
 });
 
+// Selbst-Registrierung neuer Konten: ohne Konfiguration geschlossen.
+builder.Services.Configure<RegistrationOptions>(
+    builder.Configuration.GetSection(RegistrationOptions.SectionName));
 builder.Services.AddScoped<IPasskeyService, PasskeyService>();
 
 // E-Mail-Einmalcode als Passkey-Fallback/Recovery. System-SMTP aus

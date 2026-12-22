@@ -60,7 +60,7 @@ brauchbar) plus ein Token-/Komponenten-Sheet.
 ```
 /                          Landing (öffentlich, Marketing-Minimal)
 /auth/login                Passkey-Login (öffentlich)
-/auth/register             Passkey-Registrierung (öffentlich)
+/auth/register             Passkey-Registrierung (öffentlich nur bei offener Registrierung; eingeloggt: weiterer Passkey)
 App (eingeloggt, gemeinsame Shell mit Top-Navigation):
   /Billing                 Dashboard „Übersicht"
   /Billing/Documents       Belegliste
