@@ -63,6 +63,7 @@ public sealed class MinimalLayout
         new("ColPrice", "Spalte Preis", Table, "Preis."),
         new("ColUnitPrice", "Spalte Preis (mit Betrag)", Table, "Preis / Einheit."),
         new("ColTotal", "Spalte Betrag", Table, "Betrag."),
+        new("Subtotal", "Zwischensumme", Table, "Zwischensumme"),
         new("Total", "Summenzeile", Table, "Gesamt"),
         new("Thanks", "Schlusszeile", "Thanks", "Vielen Dank."),
     ];
