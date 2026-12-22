@@ -1,3 +1,4 @@
+using floQ.Domain.Settings;
 using floQ.Domain.Tenants;
 
 namespace floQ.Domain.Billing;
@@ -7,11 +8,15 @@ namespace floQ.Domain.Billing;
 /// Kopfblöcke (Empfänger, Merkmale, Titel, Vortext), Flow-Padding für die
 /// Positionstabelle, Sichtbarkeits-Flags für Spalten/Summen/Footer-Teile.
 /// <see cref="DocumentType"/> null = gilt für alle Belegtypen.
-/// Wird pro Tenant mit <see cref="CreateDefaults"/> vorbelegt; Settings-Editor folgt.
+/// Standard-Layout: ohne Zeilen gelten <see cref="CreateDefaults"/>. Layout „Minimal":
+/// nur Abweichungen vom Standard, siehe <see cref="MinimalLayout"/>.
 /// </summary>
 public class BillingLayoutItem : TenantScopedEntity
 {
     public int Id { get; set; }
+
+    /// <summary>Beleg-Layout, zu dem das Element gehört.</summary>
+    public DocumentTemplate Template { get; set; }
 
     /// <summary>Element-Schlüssel ("RecipientName", "Table", "TotalVat", …).</summary>
     public string Key { get; set; } = "";
@@ -28,6 +33,9 @@ public class BillingLayoutItem : TenantScopedEntity
     public double? Width { get; set; }
     /// <summary>Schriftgröße in pt.</summary>
     public double? FontSize { get; set; }
+
+    /// <summary>Fester Text (nur Text-Elemente des Layouts „Minimal").</summary>
+    public string? Text { get; set; }
 
     public int SortOrder { get; set; }
 

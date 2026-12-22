@@ -200,6 +200,7 @@ app.MapAccountSubscriptionEndpoints();
 // REST-API v1 (API-First: die Razor Pages sind reine Consumer).
 app.MapBillingApi();
 app.MapCompanyProfileApi();
+app.MapDocumentLayoutApi();
 app.MapCustomerApi();
 app.MapDistributionApi();
 

@@ -270,7 +270,8 @@ public class AppDbContext(
             b.Property(li => li.Key).HasMaxLength(64);
             b.Property(li => li.Label).HasMaxLength(128);
             b.Property(li => li.Group).HasMaxLength(64);
-            b.HasIndex(li => new { li.TenantId, li.Key, li.DocumentType }).IsUnique();
+            b.Property(li => li.Text).HasMaxLength(MinimalLayout.MaxTextLength);
+            b.HasIndex(li => new { li.TenantId, li.Template, li.Key, li.DocumentType }).IsUnique();
         });
 
         modelBuilder.Entity<DocumentDistribution>(b =>

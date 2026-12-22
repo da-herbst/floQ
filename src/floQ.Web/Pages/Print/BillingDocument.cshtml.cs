@@ -47,6 +47,43 @@ public class BillingDocumentModel(AppDbContext db, ITenantContext tenantContext)
         }
     }
 
+    /// <summary>Layout „Minimal" des Tenants (Positionen + feste Texte).</summary>
+    public MinimalLayout Minimal { get; set; } = MinimalLayout.From([]);
+
+    private async Task<MinimalLayout> LoadMinimalLayoutAsync()
+        => MinimalLayout.From(await db.BillingLayoutItems.AsNoTracking()
+            .Where(i => i.Template == DocumentTemplate.Minimal).ToListAsync());
+
+    /// <summary>Musterrechnung für den Layout-Editor: eigene Firmendaten, erfundener
+    /// Kunde — nichts davon wird gespeichert.</summary>
+    public async Task LoadSampleAsync()
+    {
+        OwnCompany = await db.CompanyProfiles.AsNoTracking().FirstOrDefaultAsync();
+        Minimal = await LoadMinimalLayoutAsync();
+        var texts = await db.BillingTexts.AsNoTracking().FirstOrDefaultAsync(t => t.DocumentType == DocumentType.Invoice);
+        IntroText = texts?.IntroText ?? "";
+        ClosingText = texts?.ClosingText ?? "";
+
+        Document = new Invoice
+        {
+            Number = $"{ViennaTime.Today:yyyy}-11-0001",
+            Date = ViennaTime.ToUtc(ViennaTime.Today),
+            PaymentTermDays = 14,
+            ReverseChargeMode = OwnCompany?.IsSmallBusiness == true ? ReverseChargeMode.SmallBusiness : ReverseChargeMode.None
+        };
+        DocumentTypeName = TypeName(Document);
+        ServicePeriodDisplay = FormatPeriod(ViennaTime.ToUtc(ViennaTime.Today.AddDays(-14)), Document.Date);
+        RecipientName = "Musterkunde GmbH";
+        RecipientAddress = "Musterstraße 1";
+        RecipientZipCity = "1010 Wien";
+        Entries =
+        [
+            new EntryView { Description = "Beispielleistung", Quantity = 1m, UnitPrice = 250m, VatRate = 20m, Unit = "Stk" },
+            new EntryView { Description = "Weitere Leistung", Quantity = 1m, UnitPrice = 1200m, VatRate = 20m, Unit = "Stk" }
+        ];
+        Groups = Entries.Select(e => new EntryGroup(e, [])).ToList();
+    }
+
     // Empfänger (autarker Beleg: Snapshot ist die Wahrheit)
     public string? RecipientName { get; set; }
     public string? RecipientAddress { get; set; }
@@ -249,7 +286,8 @@ public class BillingDocumentModel(AppDbContext db, ITenantContext tenantContext)
         // Code-Defaults (in-memory, read-only — Settings-Editor persistiert später).
         var docTypeForLayout = DocType(doc);
         LayoutItems = await db.BillingLayoutItems.AsNoTracking()
-            .Where(i => i.DocumentType == null || i.DocumentType == docTypeForLayout)
+            .Where(i => i.Template == DocumentTemplate.Classic
+                && (i.DocumentType == null || i.DocumentType == docTypeForLayout))
             .OrderBy(i => i.SortOrder)
             .ToListAsync();
         if (LayoutItems.Count == 0)
@@ -257,6 +295,8 @@ public class BillingDocumentModel(AppDbContext db, ITenantContext tenantContext)
 
         // Absender (genau ein CompanyProfile pro Tenant)
         OwnCompany = await db.CompanyProfiles.AsNoTracking().FirstOrDefaultAsync();
+        if (Template == DocumentTemplate.Minimal)
+            Minimal = await LoadMinimalLayoutAsync();
 
         return Page();
     }

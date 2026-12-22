@@ -1,0 +1,69 @@
+@page
+@model floQ.Web.Pages.Settings.DocumentLayoutModel
+@{
+    Layout = "_LayoutApp";
+    ViewData["Title"] = "Beleg-Layout";
+    ViewData["NavActive"] = "settings";
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/print-minimal.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/document-layout.css" asp-append-version="true" />
+}
+
+<div class="page-head">
+    <div>
+        <div class="page-title">Beleg-Layout</div>
+        <div class="page-sub">Blöcke mit der Maus verschieben, feste Texte per Doppelklick ändern. Gezeigt wird eine Musterrechnung.</div>
+    </div>
+    <div class="hstack">
+        <button class="btn-text" type="button" id="btnReset">Auf Standard zurücksetzen</button>
+        <button class="btn btn-primary" type="button" id="btnSave">Speichern</button>
+    </div>
+</div>
+
+@if (!Model.IsActive)
+{
+    <div class="aside-note" style="margin-bottom:24px">Dieses Layout wird erst gedruckt, wenn im <a class="aside-link" href="/Settings/CompanyProfile">Firmenprofil</a> das Druckbild „Minimal" gewählt ist.</div>
+}
+
+<div class="two-col">
+    <div class="le-stage">
+        <div class="le-page" id="lePage">
+            <partial name="~/Pages/Print/_BillingDocumentMinimal.cshtml" model="Model.Sample" />
+            <div class="le-grid" id="leGrid"></div>
+            <div class="le-box" id="leBox" hidden><span class="le-tag" id="leTag"></span><span class="le-handle" id="leHandle" title="Breite ziehen"></span></div>
+        </div>
+    </div>
+
+    <aside>
+        <div class="sb-heading">Raster</div>
+        <div class="field select-wrap" style="margin:20px 0 16px"><label>Einrasten</label>
+            <select id="fSnap">
+                <option value="5">5 mm</option>
+                <option value="1" selected>1 mm</option>
+                <option value="0">Frei</option>
+            </select>
+        </div>
+        <div class="field-check"><input type="checkbox" id="fGrid" checked /><label for="fGrid">Raster anzeigen</label></div>
+
+        <div class="sb-heading" style="margin-top:40px">Block</div>
+        <div class="field select-wrap" style="margin:20px 0 16px"><label>Ausgewählt</label><select id="fBlock"></select></div>
+        <div class="le-fields" id="blockFields">
+            <div class="field mono"><label>Links mm</label><input id="fLeft" type="number" step="0.5" /></div>
+            <div class="field mono"><label>Oben mm</label><input id="fTop" type="number" step="0.5" /></div>
+            <div class="field mono" id="widthField"><label>Breite mm</label><input id="fWidth" type="number" step="0.5" /></div>
+            <div class="field mono" id="sizeField"><label>Schrift pt</label><input id="fSize" type="number" step="0.5" /></div>
+        </div>
+        <div class="field-check" id="visibleField" style="margin-top:16px"><input type="checkbox" id="fVisible" /><label for="fVisible">Drucken</label></div>
+        <div class="aside-note" id="blockNote" style="padding-top:12px"></div>
+
+        <div class="sb-heading" style="margin-top:40px">Feste Texte</div>
+        <div class="le-texts" id="textFields"></div>
+        <div class="aside-note" style="padding-top:12px">Leer lassen = Standardtext.</div>
+    </aside>
+</div>
+
+@section Scripts {
+    <script src="~/js/api.js" asp-append-version="true"></script>
+    <script src="~/js/document-layout.js" asp-append-version="true"></script>
+}

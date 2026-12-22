@@ -1,0 +1,39 @@
+/* Layout-Editor: Blatt mit Raster, Auswahlrahmen und Ziehgriff.
+   Das Blatt selbst gestaltet print-minimal.css (identisch zum Druck). */
+.le-stage { background: var(--fill); padding: 20px; overflow-x: auto; }
+.le-page { position: relative; width: 210mm; height: 297mm; margin: 0 auto; background: #fff; box-shadow: 0 0 0 1px var(--line); overflow: hidden; }
+
+.le-grid {
+    position: absolute; inset: 0; pointer-events: none;
+    background-image:
+        linear-gradient(to right, rgba(17,17,17,.16) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(17,17,17,.16) 1px, transparent 1px),
+        linear-gradient(to right, rgba(17,17,17,.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(17,17,17,.06) 1px, transparent 1px);
+    background-size: 10mm 10mm, 10mm 10mm, 5mm 5mm, 5mm 5mm;
+}
+
+.le-page [data-block] { cursor: move; touch-action: none; user-select: none; -webkit-user-select: none; }
+.le-page [data-block]:hover { outline: 1px dashed var(--muted); outline-offset: 2px; }
+.le-page [data-block]:focus-visible { outline: none; }
+/* Ausgeblendete Blöcke bleiben im Editor sichtbar, sonst wären sie nicht mehr greifbar. */
+.le-page .min-block.is-hidden { display: block; opacity: .2; }
+/* Die Linie ist nur 1 mm hoch — größere Greiffläche. */
+.le-page [data-block="Line"]::after { content: ''; position: absolute; inset: -2.5mm 0; }
+.le-page [data-text] { cursor: text; }
+.le-page [contenteditable] { outline: 1px solid var(--ink); outline-offset: 2px; background: #fff; user-select: text; -webkit-user-select: text; min-width: 1ch; display: inline-block; }
+
+.le-box { position: absolute; pointer-events: none; outline: 1px solid var(--ink); outline-offset: 2px; }
+.le-tag {
+    position: absolute; left: -3px; bottom: calc(100% + 3px);
+    background: var(--ink); color: #fff; padding: 1px 6px;
+    font: 11px/1.5 var(--font-mono); white-space: nowrap;
+}
+.le-box.is-top .le-tag { bottom: auto; top: calc(100% + 3px); }
+.le-handle {
+    position: absolute; right: -8px; top: 50%; width: 11px; height: 22px; margin-top: -11px;
+    background: #fff; border: 1px solid var(--ink); cursor: ew-resize; pointer-events: auto; touch-action: none;
+}
+
+.le-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 20px; }
+.le-texts .field { margin-top: 18px; }

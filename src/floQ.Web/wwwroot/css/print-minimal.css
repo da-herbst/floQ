@@ -1,5 +1,6 @@
 /* Beleg-Layout „Minimal" — plakativer Titel, Tabelle rechts, Absender/Empfänger
-   im Fuß. Maße in mm vom Blattrand; Spaltenraster: 23 / 62 / 107,5 mm, Tabelle ab 90 mm.
+   im Fuß. Positionen, Breiten und Schriftgrößen kommen je Tenant aus MinimalLayout
+   (Inline-Styles); hier steht nur die Gestaltung. Gilt für Druck UND Layout-Editor.
    Schrift: Inter Tight (OFL), lokal ausgeliefert — kein externer Request. */
 @font-face { font-family: 'Inter Tight'; font-style: normal; font-weight: 100 900;
     src: url('/fonts/inter-tight-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
@@ -23,36 +24,31 @@
 
 /* Seitenrahmen: thead/tfoot sind leere Abstandhalter, die sich auf jeder Seite
    wiederholen (Kopfrand bzw. Fuß-Zone). Der Fuß selbst ist fixed und erscheint so
-   auf jeder Seite. Bewusst kein @page-Rand: er würde den Fuß ab Seite 2 verschieben. */
+   auf jeder Seite. Ihre Höhe setzt die Vorlage. Bewusst kein @page-Rand: er würde den Fuß ab Seite 2 verschieben. */
+.min-doc table { border-collapse: collapse; }
 .min-frame { width: 100%; table-layout: fixed; }
-.min-frame > thead > tr > td { height: 24mm; }
-.min-frame > tfoot > tr > td { height: 48mm; }
+.min-frame > * > tr > td { padding: 0; }
 .min-frame > tbody > tr > td { vertical-align: top; }
 
-/* ── Kopf ─────────────────────────────────────────────────── */
-.min-title {
-    padding: 1mm 0 0 22mm;
-    font-size: 60pt;
-    font-weight: 700;
-    line-height: 1;
-    letter-spacing: -0.035em;
-    white-space: nowrap;
-}
-.min-title.is-long { font-size: 44pt; padding-top: 6mm; }
-.min-meta { display: flex; padding: 4mm 22.7mm 0 23mm; }
-.min-meta > div:nth-child(1) { width: 39mm; }
-.min-meta > div:nth-child(2) { width: 45.5mm; }
-.min-meta > div:nth-child(3) { flex: 1; }
+/* ── Positionierte Blöcke ─────────────────────────────────── */
+.min-block { position: absolute; overflow-wrap: anywhere; }
+.min-block.is-foot { position: fixed; }
+.min-block.is-hidden { display: none; }
+.min-block:not([style*="width"]) { white-space: nowrap; }
+.min-block strong { font-weight: 700; }
+.min-block .gap { margin-top: 0.95em; }
+.min-block[data-block="Notes"] { font-weight: 300; }
+.min-title { font-size: 1em; font-weight: 700; letter-spacing: -0.035em; white-space: nowrap; }
+.min-line { height: 1mm; background: var(--min-ink); }
 
 /* ── Tabelle + Summen + Texte ─────────────────────────────── */
-.min-body { padding: 38mm 22.7mm 0 90mm; }
 .min-intro { padding-bottom: 9mm; }
 .min-items { width: 100%; }
 .min-items thead { display: table-header-group; }
 .min-items th {
     font-weight: 300;
     font-style: italic;
-    font-size: 8pt;
+    font-size: 0.8em;
     text-align: left;
     padding: 0 0 2.4mm;
     border-bottom: 0.3mm solid var(--min-ink);
@@ -63,38 +59,18 @@
 .min-items .r { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .min-items .desc { font-weight: 600; }
 .min-items tbody { break-inside: avoid; }
-.min-items .sub td { padding-top: 0.8mm; font-size: 8.5pt; font-weight: 300; }
+.min-items .sub td { padding-top: 0.8mm; font-size: 0.85em; font-weight: 300; }
 
 .min-totals { margin: 13mm 0 0 auto; width: 66mm; break-inside: avoid; }
 .min-totals.is-single { width: 44mm; }
 .min-totals div { display: flex; justify-content: space-between; padding: 0.7mm 0; font-variant-numeric: tabular-nums; }
-.min-totals .total { font-weight: 700; font-size: 11pt; padding-top: 1.6mm; }
+.min-totals .total { font-weight: 700; font-size: 1.1em; padding-top: 1.6mm; }
 
-.min-texts { padding-top: 12mm; font-size: 9pt; break-inside: avoid; }
+.min-texts { padding-top: 12mm; font-size: 0.9em; break-inside: avoid; }
 .min-texts p + p { margin-top: 3mm; }
 .min-texts p, .min-intro { white-space: pre-line; }
 
-/* ── Fuß ──────────────────────────────────────────────────── */
-.min-foot {
-    position: fixed;
-    left: 23mm;
-    right: 22.7mm;
-    bottom: 0;
-    height: 42mm;
-    border-top: 1mm solid var(--min-ink);
-    padding-top: 4.5mm;
-    display: flex;
-    font-size: 7.8pt;
-    line-height: 1.38;
-}
-.min-foot > div { overflow-wrap: anywhere; }
-.min-foot > div:nth-child(1) { width: 39mm; padding-right: 3mm; }
-.min-foot > div:nth-child(2) { width: 45.5mm; padding-right: 5mm; }
-.min-foot > div:nth-child(3) { flex: 1; font-weight: 300; }
-.min-foot strong { font-weight: 700; }
-.min-foot .gap { margin-top: 2.6mm; }
-
 @media screen {
     .min-doc { min-height: 297mm; }
-    .min-foot { position: absolute; }
+    .min-block.is-foot { position: absolute; }
 }

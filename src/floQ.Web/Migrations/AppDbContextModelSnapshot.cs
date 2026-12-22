@@ -63,8 +63,15 @@ namespace floQ.Web.Migrations
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer");
 
+                    b.Property<int>("Template")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
 
                     b.Property<double?>("Top")
                         .HasColumnType("double precision");
@@ -76,7 +83,7 @@ namespace floQ.Web.Migrations
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("TenantId", "Key", "DocumentType")
+                    b.HasIndex("TenantId", "Template", "Key", "DocumentType")
                         .IsUnique();
 
                     b.ToTable("BillingLayoutItems");

@@ -19,6 +19,7 @@
         $('templateNote').textContent = $('fDocumentTemplate').value === '1'
             ? 'Großer Titel, Absender und Empfänger im Fuß. Ein Briefpapier wird dabei nicht gedruckt.'
             : 'Klassischer Geschäftsbrief, auf Wunsch mit Briefpapier.';
+        $('layoutEditorLink').hidden = $('fDocumentTemplate').value !== '1';
     }
     $('fDocumentTemplate').addEventListener('change', renderTemplateNote);
 

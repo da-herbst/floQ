@@ -7,7 +7,18 @@
 @{
     var doc = Model.Document;
     var own = Model.OwnCompany;
-    var title = Model.DocumentTypeName.ToLower();
+    var layout = Model.Minimal;
+    var titleKey = doc switch
+    {
+        Quote => "TitleQuote",
+        CreditNote => "TitleCreditNote",
+        CancellationInvoice => "TitleCancellation",
+        PaymentReminder { ReminderLevel: 0 } => "TitleReminder",
+        PaymentReminder => "TitleDunning",
+        _ => "TitleInvoice"
+    };
+    var titlePrefix = doc is PaymentReminder { ReminderLevel: > 0 and var level } ? $"{level}. " : "";
+    var title = titlePrefix + layout.Text(titleKey);
     var isReminder = doc is PaymentReminder;
     // Zeilenbetrag nur, wenn er sich vom Einzelpreis unterscheiden kann.
     var showLineTotal = Model.Groups.Any(g => g.Position.Quantity != 1m || g.Reductions.Count > 0);
@@ -23,6 +34,22 @@
     }.Where(t => !string.IsNullOrWhiteSpace(t)).ToList();
 }
 @functions {
+    static string Num(double v) => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>Attribute eines positionierten Blocks (data-block verwendet der Layout-Editor).</summary>
+    Microsoft.AspNetCore.Html.IHtmlContent BlockAttrs(string key, double? fontSize = null)
+    {
+        var b = Model.Minimal.Block(key);
+        var style = $"top:{Num(b.Top)}mm;left:{Num(b.Left)}mm;";
+        if (b.Width is { } w) style += $"width:{Num(w)}mm;";
+        if ((fontSize ?? b.FontSize) is { } f) style += $"font-size:{Num(f)}pt;";
+        var css = "min-block" + (Model.Minimal.IsFoot(b) ? " is-foot" : "") + (b.IsVisible ? "" : " is-hidden");
+        return new Microsoft.AspNetCore.Html.HtmlString($"class=\"{css}\" data-block=\"{key}\" style=\"{style}\"");
+    }
+
+    Microsoft.AspNetCore.Html.IHtmlContent T(string key) => new Microsoft.AspNetCore.Html.HtmlString(
+        $"<span data-text=\"{key}\">{System.Text.Encodings.Web.HtmlEncoder.Default.Encode(Model.Minimal.Text(key))}</span>");
+
     static string Date(DateTime vienna) => vienna.ToString("d. MMMM yyyy");
 }
 
@@ -30,24 +57,14 @@
     @@page { size: A4 portrait; margin: 0; }
 </style>
 
+@{ var table = layout.Block(MinimalLayout.Table); }
 <div class="min-doc">
     <table class="min-frame">
-        <thead><tr><td></td></tr></thead>
-        <tfoot><tr><td></td></tr></tfoot>
+        <thead><tr><td style="height:@(Num(MinimalLayout.TableMinTop))mm"></td></tr></thead>
+        <tfoot><tr><td style="height:@(Num(MinimalLayout.PageHeight - layout.Block(MinimalLayout.Line).Top + 5))mm"></td></tr></tfoot>
         <tbody><tr><td>
 
-            <h1 class="min-title @(title.Length > 14 ? "is-long" : "")">@title</h1>
-            <div class="min-meta">
-                <div class="min-accent">@(string.IsNullOrWhiteSpace(doc.Number) ? "Entwurf" : $"Nr. {doc.Number}")</div>
-                <div>@Date(ViennaTime.ToVienna(doc.Date))</div>
-                <div>
-                    @if (Model.ServicePeriodDisplay != null) { <div>Leistung: @Model.ServicePeriodDisplay</div> }
-                    @if (doc is Quote { ValidUntil: { } validUntil }) { <div>Gültig bis @Date(ViennaTime.ToVienna(validUntil))</div> }
-                    @if (!string.IsNullOrWhiteSpace(Model.ExternalReference)) { <div>@Model.ExternalReference</div> }
-                </div>
-            </div>
-
-            <div class="min-body">
+            <div class="min-body" data-block="Table" style="margin-top:@(Num(table.Top - MinimalLayout.TableMinTop))mm;margin-left:@(Num(table.Left))mm;width:@(Num(table.Width!.Value))mm;font-size:@(Num(table.FontSize!.Value))pt;">
                 @if (!string.IsNullOrWhiteSpace(Model.IntroText)) { <div class="min-intro">@Model.IntroText</div> }
 
                 @if (isReminder)
@@ -66,15 +83,15 @@
                     <div class="min-totals">
                         @if (Model.ReminderFee > 0) { <div><span>Mahngebühr</span><span>@Model.ReminderFee.ToString("N2") €</span></div> }
                         @if (Model.InterestAmount is > 0) { <div><span>Verzugszinsen@(Model.InterestRate.HasValue ? $" ({Model.InterestRate.Value:0.##} %)" : "")</span><span>@Model.InterestAmount.Value.ToString("N2") €</span></div> }
-                        <div class="total"><span>Gesamt</span><span>@doc.Gross.ToString("N2") €</span></div>
+                        <div class="total">@T("Total")<span>@doc.Gross.ToString("N2") €</span></div>
                     </div>
                 }
                 else
                 {
                     <table class="min-items">
                         <thead><tr>
-                            <th>Leistung.</th><th class="r">Menge.</th><th class="r">@(showLineTotal ? "Preis / Einheit." : "Preis.")</th>
-                            @if (showLineTotal) { <th class="r">Betrag.</th> }
+                            <th>@T("ColDescription")</th><th class="r">@T("ColQuantity")</th><th class="r">@T(showLineTotal ? "ColUnitPrice" : "ColPrice")</th>
+                            @if (showLineTotal) { <th class="r">@T("ColTotal")</th> }
                         </tr></thead>
                         @foreach (var group in Model.Groups)
                         {
@@ -105,7 +122,7 @@
                             @foreach (var vat in Model.VatGroups) { <div><span>USt @vat.Rate.ToString("0.##") %</span><span>@vat.Vat.ToString("N2") €</span></div> }
                             @if (Model.VatGroups.Count == 0) { <div><span>USt 0 %</span><span>0,00 €</span></div> }
                         }
-                        <div class="total"><span>Gesamt</span><span>@Model.TotalGross.ToString("N2") €</span></div>
+                        <div class="total">@T("Total")<span>@Model.TotalGross.ToString("N2") €</span></div>
                     </div>
                 }
 
@@ -117,40 +134,51 @@
         </td></tr></tbody>
     </table>
 
-    <div class="min-foot">
-        <div>
-            @if (own != null)
-            {
-                <strong>@own.LegalName</strong>
-                <div>@own.Street</div>
-                <div>@own.ZipCode @own.City</div>
-                @if (!string.IsNullOrWhiteSpace(own.VatId)) { <div>UID @own.VatId</div> }
-                @if (!string.IsNullOrWhiteSpace(own.Phone)) { <div>@own.Phone</div> }
-                @if (!string.IsNullOrWhiteSpace(own.Email)) { <div>@own.Email</div> }
-            }
-        </div>
-        <div>
-            <strong>@(Model.RecipientName ?? "Kein Empfänger")</strong>
-            <div>@Model.RecipientAddress</div>
-            <div>@Model.RecipientZipCity</div>
-            @if (!string.IsNullOrWhiteSpace(Model.RecipientCountry) && Model.RecipientCountry != (own?.CountryCode ?? "AT")) { <div>@Model.RecipientCountry</div> }
-            @if (!string.IsNullOrWhiteSpace(Model.RecipientUid)) { <div>UID @Model.RecipientUid</div> }
-        </div>
-        <div>
-            @if (taxNoteInFoot) { <div>@taxNote</div> }
-            @if (Model.ReminderDueDateVienna is { } due) { <div>Zahlbar bis @Date(due).</div> }
-            else if (doc.PaymentTermDays is { } days)
-            {
-                <div>
-                    @(days == 0 ? "Zahlbar sofort nach Erhalt" : $"Zahlbar innerhalb von {days} Tagen")@(doc.DiscountRate is { } rate && doc.PaymentTermDiscountDays is { } discountDays ? $", {rate:0.##} % Skonto innerhalb von {discountDays} Tagen" : "").
-                </div>
-            }
-            @if (!string.IsNullOrWhiteSpace(own?.Iban))
-            {
-                <div class="gap">IBAN @BillingDocumentModel.FormatIban(own.Iban)</div>
-                @if (!string.IsNullOrWhiteSpace(own.Bic)) { <div>BIC @own.Bic</div> }
-            }
-            @if (doc is Invoice or Quote) { <div class="gap min-accent">Vielen Dank.</div> }
-        </div>
+    <div @BlockAttrs("Title", layout.TitleFontSize(title))><h1 class="min-title" style="line-height:@(Num(layout.Block("Title").FontSize!.Value))pt">@titlePrefix@T(titleKey)</h1></div>
+    <div @BlockAttrs("Number")><span class="min-accent">
+        @if (string.IsNullOrWhiteSpace(doc.Number)) { <text>Entwurf</text> } else { @T("NumberPrefix")<text>&#32;@doc.Number</text> }
+    </span></div>
+    <div @BlockAttrs("Date")>@Date(ViennaTime.ToVienna(doc.Date))</div>
+    <div @BlockAttrs("Meta")>
+        @if (Model.ServicePeriodDisplay != null) { <div>@T("PeriodPrefix") @Model.ServicePeriodDisplay</div> }
+        @if (doc is Quote { ValidUntil: { } validUntil }) { <div>Gültig bis @Date(ViennaTime.ToVienna(validUntil))</div> }
+        @if (!string.IsNullOrWhiteSpace(Model.ExternalReference)) { <div>@Model.ExternalReference</div> }
     </div>
+
+    @* Fuß: Blöcke ab der Linie stehen auf jeder Seite (MinimalLayout.IsFoot) *@
+    <div @BlockAttrs("Line")><div class="min-line"></div></div>
+    <div @BlockAttrs("Sender")>
+        @if (own != null)
+        {
+            <strong>@own.LegalName</strong>
+            <div>@own.Street</div>
+            <div>@own.ZipCode @own.City</div>
+            @if (!string.IsNullOrWhiteSpace(own.VatId)) { <div>UID @own.VatId</div> }
+            @if (!string.IsNullOrWhiteSpace(own.Phone)) { <div>@own.Phone</div> }
+            @if (!string.IsNullOrWhiteSpace(own.Email)) { <div>@own.Email</div> }
+        }
+    </div>
+    <div @BlockAttrs("Recipient")>
+        <strong>@(Model.RecipientName ?? "Kein Empfänger")</strong>
+        <div>@Model.RecipientAddress</div>
+        <div>@Model.RecipientZipCity</div>
+        @if (!string.IsNullOrWhiteSpace(Model.RecipientCountry) && Model.RecipientCountry != (own?.CountryCode ?? "AT")) { <div>@Model.RecipientCountry</div> }
+        @if (!string.IsNullOrWhiteSpace(Model.RecipientUid)) { <div>UID @Model.RecipientUid</div> }
+    </div>
+    <div @BlockAttrs("Notes")>
+        @if (taxNoteInFoot) { <div>@taxNote</div> }
+        @if (Model.ReminderDueDateVienna is { } due) { <div>Zahlbar bis @Date(due).</div> }
+        else if (doc.PaymentTermDays is { } days)
+        {
+            <div>
+                @(days == 0 ? "Zahlbar sofort nach Erhalt" : $"Zahlbar innerhalb von {days} Tagen")@(doc.DiscountRate is { } rate && doc.PaymentTermDiscountDays is { } discountDays ? $", {rate:0.##} % Skonto innerhalb von {discountDays} Tagen" : "").
+            </div>
+        }
+        @if (!string.IsNullOrWhiteSpace(own?.Iban))
+        {
+            <div class="gap">IBAN @BillingDocumentModel.FormatIban(own.Iban)</div>
+            @if (!string.IsNullOrWhiteSpace(own.Bic)) { <div>BIC @own.Bic</div> }
+        }
+    </div>
+    @if (doc is Invoice or Quote) { <div @BlockAttrs("Thanks")><span class="min-accent">@T("Thanks")</span></div> }
 </div>
