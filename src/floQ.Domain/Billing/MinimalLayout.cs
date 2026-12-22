@@ -41,7 +41,10 @@ public sealed class MinimalLayout
         new(Line, "Linie", 255, 23, 164, null, CanHide: true),
         new("Sender", "Absender", 260, 23, 36, 7.8),
         new("Recipient", "Empfänger", 260, 62, 41, 7.8),
-        new("Notes", "Hinweise und Bank", 260, 107, 80, 7.8),
+        // Pflichtangabe bei Steuerbefreiung, daher nicht ausblendbar.
+        new("TaxNote", "Steuerhinweis", 260, 107, 80, 7.8),
+        new("Payment", "Zahlungsziel", 267.4, 107, 80, 7.8, CanHide: true),
+        new("Bank", "Bankverbindung", 273.7, 107, 80, 7.8, CanHide: true),
         new("Thanks", "Schlusszeile", 286, 107, null, 7.8, CanHide: true),
     ];
 

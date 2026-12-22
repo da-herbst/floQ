@@ -54,8 +54,9 @@ public class BillingDocumentModel(AppDbContext db, ITenantContext tenantContext,
     /// <summary>Logo als data-URI (nur Layout „Minimal"); null = keines hinterlegt.</summary>
     public string? LogoDataUri { get; set; }
 
-    /// <summary>Layout-Editor: Logo-Block auch ohne Logo ausgeben (Platzhalter).</summary>
-    public bool IsEditorSample { get; set; }
+    /// <summary>Ausgabe im Layout-Editor: auch leere Blöcke bekommen Inhalt, damit sie
+    /// greifbar sind. Im Druck immer false.</summary>
+    public bool IsEditor { get; private set; }
 
     private async Task LoadMinimalLayoutAsync()
     {
@@ -64,13 +65,25 @@ public class BillingDocumentModel(AppDbContext db, ITenantContext tenantContext,
         LogoDataUri = await logos.GetDataUriAsync(OwnCompany);
     }
 
-    /// <summary>Musterrechnung für den Layout-Editor: eigene Firmendaten, erfundener
-    /// Kunde — nichts davon wird gespeichert.</summary>
-    public async Task LoadSampleAsync()
+    /// <summary>Lädt den Beleg für den Layout-Editor: den gewünschten, sonst den zuletzt
+    /// angelegten. Nur wer noch keinen Beleg hat, sieht ein neutrales Beispiel.</summary>
+    public async Task LoadForEditorAsync(int? documentId)
     {
-        OwnCompany = await db.CompanyProfiles.AsNoTracking().FirstOrDefaultAsync();
+        IsEditor = true;
+        var id = await db.Documents.Where(d => d.Id == documentId).Select(d => (int?)d.Id).FirstOrDefaultAsync()
+            ?? await db.Documents.OrderByDescending(d => d.Id).Select(d => (int?)d.Id).FirstOrDefaultAsync();
+        if (id is { } existing)
+        {
+            Id = existing;
+            await OnGetAsync();
+        }
+        else
+        {
+            OwnCompany = await db.CompanyProfiles.AsNoTracking().FirstOrDefaultAsync();
+            await LoadExampleAsync();
+        }
         await LoadMinimalLayoutAsync();
-        IsEditorSample = true;
+
         if (OwnCompany is { } own)
         {
             // Leere Absenderdaten mit Platzhaltern zeigen, sonst wäre der Block unsichtbar.
@@ -81,27 +94,25 @@ public class BillingDocumentModel(AppDbContext db, ITenantContext tenantContext,
             own.City = Or(own.City, "Wien");
             own.Iban = Or(own.Iban, "AT000000000000000000");
         }
+    }
+
+    private async Task LoadExampleAsync()
+    {
         var texts = await db.BillingTexts.AsNoTracking().FirstOrDefaultAsync(t => t.DocumentType == DocumentType.Invoice);
         IntroText = texts?.IntroText ?? "";
         ClosingText = texts?.ClosingText ?? "";
-
         Document = new Invoice
         {
-            Number = $"{ViennaTime.Today:yyyy}-11-0001",
             Date = ViennaTime.ToUtc(ViennaTime.Today),
             PaymentTermDays = 14,
             ReverseChargeMode = OwnCompany?.IsSmallBusiness == true ? ReverseChargeMode.SmallBusiness : ReverseChargeMode.None
         };
         DocumentTypeName = TypeName(Document);
         ServicePeriodDisplay = FormatPeriod(ViennaTime.ToUtc(ViennaTime.Today.AddDays(-14)), Document.Date);
-        RecipientName = "Musterkunde GmbH";
-        RecipientAddress = "Musterstraße 1";
-        RecipientZipCity = "1010 Wien";
-        Entries =
-        [
-            new EntryView { Description = "Beispielleistung", Quantity = 1m, UnitPrice = 250m, VatRate = 20m, Unit = "Stk" },
-            new EntryView { Description = "Weitere Leistung", Quantity = 1m, UnitPrice = 1200m, VatRate = 20m, Unit = "Stk" }
-        ];
+        RecipientName = "Name deines Kunden";
+        RecipientAddress = "Straße und Hausnummer";
+        RecipientZipCity = "PLZ Ort";
+        Entries = [new EntryView { Description = "Deine Leistung", Quantity = 1m, UnitPrice = 100m, VatRate = 20m, Unit = "Stk" }];
         Groups = Entries.Select(e => new EntryGroup(e, [])).ToList();
     }
 

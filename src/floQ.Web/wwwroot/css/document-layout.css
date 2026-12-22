@@ -32,6 +32,7 @@
 .le-page [data-block]:focus-visible { outline: none; }
 /* Ausgeblendete Blöcke bleiben im Editor sichtbar, sonst wären sie nicht mehr greifbar. */
 .le-page .min-block.is-hidden { display: block; opacity: .2; }
+.le-page .min-body { overflow: hidden; }
 /* Die Linie ist nur 1 mm hoch — größere Greiffläche. */
 .le-page [data-block="Line"]::after { content: ''; position: absolute; inset: -2.5mm 0; }
 /* Ohne Logo: Platzhalter, der nie gedruckt wird. */

@@ -36,8 +36,7 @@
 .min-block.is-hidden { display: none; }
 .min-block:not([style*="width"]) { white-space: nowrap; }
 .min-block strong { font-weight: 700; }
-.min-block .gap { margin-top: 0.95em; }
-.min-block[data-block="Notes"] { font-weight: 300; }
+.min-block:is([data-block="TaxNote"], [data-block="Payment"], [data-block="Bank"]) { font-weight: 300; }
 .min-title { font-size: 1em; font-weight: 700; letter-spacing: -0.035em; white-space: nowrap; }
 .min-logo { display: block; width: 100%; height: auto; }
 .min-line { height: 1mm; background: var(--min-ink); }

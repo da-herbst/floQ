@@ -22,9 +22,9 @@
     var isReminder = doc is PaymentReminder;
     // Zeilenbetrag nur, wenn er sich vom Einzelpreis unterscheiden kann.
     var showLineTotal = Model.Groups.Any(g => g.Position.Quantity != 1m || g.Reductions.Count > 0);
-    // Der Fuß hat feste Höhe: ein langer eigener Steuerhinweis wandert in den Fließtext.
+    // Der Steuerhinweis-Block fasst im Standard zwei Zeilen: ein langer eigener Steuerhinweis wandert in den Fließtext.
     var taxNote = doc.ReverseChargeMode != ReverseChargeMode.None && !isReminder ? Model.ReverseChargeNote : null;
-    var taxNoteInFoot = taxNote is { Length: <= 170 };
+    var taxNoteInFoot = taxNote is { Length: <= 120 };
     var texts = new[]
     {
         taxNoteInFoot ? null : taxNote,
@@ -134,7 +134,7 @@
         </td></tr></tbody>
     </table>
 
-    @if (Model.LogoDataUri != null || Model.IsEditorSample)
+    @if (Model.LogoDataUri != null || Model.IsEditor)
     {
         <div @BlockAttrs(MinimalLayout.Logo)><img class="min-logo" src="@Model.LogoDataUri" alt="" /></div>
     }
@@ -147,6 +147,7 @@
         @if (Model.ServicePeriodDisplay != null) { <div>@T("PeriodPrefix") @Model.ServicePeriodDisplay</div> }
         @if (doc is Quote { ValidUntil: { } validUntil }) { <div>Gültig bis @Date(ViennaTime.ToVienna(validUntil))</div> }
         @if (!string.IsNullOrWhiteSpace(Model.ExternalReference)) { <div>@Model.ExternalReference</div> }
+        @if (Model.IsEditor && Model.ServicePeriodDisplay == null && string.IsNullOrWhiteSpace(Model.ExternalReference)) { <div>(kein Leistungszeitraum)</div> }
     </div>
 
     @* Fuß: Blöcke ab der Linie stehen auf jeder Seite (MinimalLayout.IsFoot) *@
@@ -169,8 +170,11 @@
         @if (!string.IsNullOrWhiteSpace(Model.RecipientCountry) && Model.RecipientCountry != (own?.CountryCode ?? "AT")) { <div>@Model.RecipientCountry</div> }
         @if (!string.IsNullOrWhiteSpace(Model.RecipientUid)) { <div>UID @Model.RecipientUid</div> }
     </div>
-    <div @BlockAttrs("Notes")>
+    <div @BlockAttrs("TaxNote")>
         @if (taxNoteInFoot) { <div>@taxNote</div> }
+        else if (Model.IsEditor) { <div>(Steuerhinweis, nur bei Steuerbefreiung)</div> }
+    </div>
+    <div @BlockAttrs("Payment")>
         @if (Model.ReminderDueDateVienna is { } due) { <div>Zahlbar bis @Date(due).</div> }
         else if (doc.PaymentTermDays is { } days)
         {
@@ -178,11 +182,14 @@
                 @(days == 0 ? "Zahlbar sofort nach Erhalt" : $"Zahlbar innerhalb von {days} Tagen")@(doc.DiscountRate is { } rate && doc.PaymentTermDiscountDays is { } discountDays ? $", {rate:0.##} % Skonto innerhalb von {discountDays} Tagen" : "").
             </div>
         }
+        else if (Model.IsEditor) { <div>(kein Zahlungsziel)</div> }
+    </div>
+    <div @BlockAttrs("Bank")>
         @if (!string.IsNullOrWhiteSpace(own?.Iban))
         {
-            <div class="gap">IBAN @floQ.Domain.Settings.Iban.Format(own.Iban)</div>
+            <div>IBAN @floQ.Domain.Settings.Iban.Format(own.Iban)</div>
             @if (!string.IsNullOrWhiteSpace(own.Bic)) { <div>BIC @own.Bic</div> }
         }
     </div>
-    @if (doc is Invoice or Quote) { <div @BlockAttrs("Thanks")><span class="min-accent">@T("Thanks")</span></div> }
+    @if (doc is Invoice or Quote || Model.IsEditor) { <div @BlockAttrs("Thanks")><span class="min-accent">@T("Thanks")</span></div> }
 </div>

@@ -51,7 +51,7 @@
     // ── Darstellung ─────────────────────────────────────────────────────
     /* Gleiche Formel wie MinimalLayout.TitleFontSize: lange Titel verkleinern. */
     function titleSize() {
-        const b = blocks.Title, width = texts.TitleInvoice.value.length * 0.52 * b.fontSize * 25.4 / 72;
+        const b = blocks.Title, width = elOf('Title').textContent.trim().length * 0.52 * b.fontSize * 25.4 / 72;
         const available = PAGE_W - 10 - b.left;
         return width <= available ? b.fontSize : round1(b.fontSize * available / width);
     }
@@ -66,6 +66,8 @@
             el.style.left = `${b.left}mm`;
             el.classList.toggle('is-hidden', !b.isVisible);
         }
+        // Lange Belege: im Editor endet Seite 1 wie im Druck vor der Linie.
+        if (key === 'Table' || key === 'Line') elOf('Table').style.maxHeight = `${blocks.Line.top - 5 - blocks.Table.top}mm`;
         if (b.width !== null) el.style.width = `${b.width}mm`;
         if (b.fontSize !== null) el.style.fontSize = `${key === 'Title' ? titleSize() : b.fontSize}pt`;
         if (key === 'Title') el.querySelector('.min-title').style.lineHeight = `${b.fontSize}pt`;
@@ -160,7 +162,7 @@
         const input = $(`text-${key}`);
         if (input && source !== input) input.value = texts[key].value;
         renderText(key, source);
-        if (key === 'TitleInvoice') renderBlock('Title');
+        if (texts[key].block === 'Title') renderBlock('Title');
         renderBox();
         renderButtons();
     }
@@ -371,8 +373,7 @@
         isActive = data.isActive;
         savedState = state();
         history = [savedState]; index = 0;
-        $('pageSub').textContent = 'Blöcke ziehen, feste Texte per Doppelklick ändern. Gezeigt wird eine Musterrechnung.'
-            + (isActive ? '' : ' Mit „Speichern“ wird dieses Layout für alle deine Belege verwendet.');
+        $('activateNote').hidden = isActive;
         renderLogo();
         renderAll();
     }

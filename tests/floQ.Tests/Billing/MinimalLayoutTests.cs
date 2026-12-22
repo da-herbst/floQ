@@ -37,7 +37,7 @@ public class MinimalLayoutTests
     {
         var blocks = Default.Blocks.Select(b => b with { IsVisible = false }).ToList();
         var layout = MinimalLayout.From(MinimalLayout.ToItems(blocks, []).Items);
-        Assert.Equal(["Logo", "Title", "Line", "Thanks"], layout.Blocks.Where(b => !b.IsVisible).Select(b => b.Key));
+        Assert.Equal(["Logo", "Title", "Line", "Payment", "Bank", "Thanks"], layout.Blocks.Where(b => !b.IsVisible).Select(b => b.Key));
     }
 
     [Theory]

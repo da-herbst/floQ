@@ -4,6 +4,9 @@
     Layout = "_LayoutApp";
     ViewData["Title"] = "Beleg-Layout";
     ViewData["NavActive"] = "settings";
+    var shown = Model.Print.Id == 0 ? " Gezeigt wird ein Beispiel, bis du den ersten Beleg anlegst."
+        : $" Gezeigt wird: {Model.Print.DocumentTypeName} {(string.IsNullOrWhiteSpace(Model.Print.Document.Number) ? "(Entwurf)" : Model.Print.Document.Number)}"
+            + (string.IsNullOrWhiteSpace(Model.Print.RecipientName) ? "." : $" an {Model.Print.RecipientName}.");
 }
 @section Styles {
     <link rel="stylesheet" href="~/css/print-minimal.css" asp-append-version="true" />
@@ -13,7 +16,7 @@
 <div class="page-head">
     <div>
         <div class="page-title">Beleg-Layout</div>
-        <div class="page-sub" id="pageSub">Blöcke ziehen, feste Texte per Doppelklick ändern. Gezeigt wird eine Musterrechnung.</div>
+        <div class="page-sub">Blöcke ziehen, feste Texte per Doppelklick ändern.@(shown) <span id="activateNote" hidden>Mit „Speichern“ wird dieses Layout für alle deine Belege verwendet.</span></div>
     </div>
     <div class="hstack">
         @if (Model.DocumentId is { } documentId)
@@ -41,7 +44,7 @@
         </div>
         <div class="le-stage" id="leStage">
             <div class="le-page" id="lePage">
-                <partial name="~/Pages/Print/_BillingDocumentMinimal.cshtml" model="Model.Sample" />
+                <partial name="~/Pages/Print/_BillingDocumentMinimal.cshtml" model="Model.Print" />
                 <div class="le-grid" id="leGrid"></div>
                 <div class="le-guide is-x" id="leGuideX" hidden></div>
                 <div class="le-guide is-y" id="leGuideY" hidden></div>
