@@ -176,6 +176,7 @@ public class BillingDocumentModel(AppDbContext db, ITenantContext tenantContext,
         public DocumentEntryKind Kind { get; set; }
         public int? ReductionId { get; set; }
         public string Description { get; set; } = string.Empty;
+        public string Details { get; set; } = string.Empty;
         public decimal Quantity { get; set; }
         public decimal UnitPrice { get; set; }
         public decimal VatRate { get; set; }
@@ -201,6 +202,7 @@ public class BillingDocumentModel(AppDbContext db, ITenantContext tenantContext,
                 Kind = e.Kind,
                 ReductionId = e.ReductionId,
                 Description = e.Description,
+                Details = e.Details,
                 Quantity = e.Quantity,
                 UnitPrice = e.UnitPrice,
                 VatRate = e.VatRate,

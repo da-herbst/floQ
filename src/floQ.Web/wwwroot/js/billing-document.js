@@ -35,6 +35,7 @@
         document.querySelectorAll('[data-tab]').forEach(t => t.classList.toggle('is-active', t === tab));
         document.querySelectorAll('[data-tabpanel]').forEach(p => p.hidden = p.dataset.tabpanel !== tab.dataset.tab);
         if (tab.dataset.tab === 'vorschau') refreshPreview();
+        if (tab.dataset.tab === 'positionen') fitDetails();
     }));
 
     function switchTab(key) {
@@ -123,6 +124,22 @@
         return bindInput(h('input', { value: obj[key] ?? '', placeholder }), obj, key, false);
     }
 
+    /* Bezeichnung: wächst mit dem Text, leer nur eine Zeile. */
+    function detailsInput(row) {
+        const el = h('textarea', { class: 'entry-details', rows: 1, maxlength: 4000, placeholder: 'Bezeichnung (optional)', 'aria-label': 'Bezeichnung' });
+        el.value = row.details || '';
+        el.addEventListener('input', () => { row.details = el.value; fitHeight(el); });
+        return el;
+    }
+
+    function fitHeight(el) {
+        el.style.height = 'auto';
+        el.style.height = `${el.scrollHeight}px`;
+    }
+
+    // In einem verborgenen Tab ist nichts messbar — daher auch beim Öffnen des Tabs.
+    const fitDetails = () => $('entriesBody').querySelectorAll('.entry-details').forEach(fitHeight);
+
     function numInput(obj, key, step, min) {
         return bindInput(h('input', { value: obj[key] ?? '', type: 'number', step, min, class: 'num' }), obj, key, true);
     }
@@ -171,7 +188,7 @@
         $('asideGrossLabel').textContent = isSmallBusiness() ? 'Gesamtbetrag' : 'Brutto';
         entries.forEach((row, i) => {
             rows.push(h('tr', {}, [
-                h('td', {}, textInput(row, 'description', 'Leistung / Beschreibung')),
+                h('td', {}, [textInput(row, 'description', 'Artikel'), detailsInput(row)]),
                 h('td', {}, numInput(row, 'quantity', '0.01')),
                 h('td', {}, textInput(row, 'unit', 'Std.')),
                 h('td', {}, numInput(row, 'unitPrice', '0.01')),
@@ -201,7 +218,8 @@
         }
 
         hFill($('entriesBody'), rows);
-        if (locked) $('entriesBody').querySelectorAll('input, select').forEach(el => { el.disabled = true; });
+        if (locked) $('entriesBody').querySelectorAll('input, select, textarea').forEach(el => { el.disabled = true; });
+        fitDetails();
         $('btnAddEntry').hidden = locked;
         $('btnAddDocReduction').hidden = locked || entries.length === 0;
         refreshAmounts();
@@ -259,7 +277,7 @@
     }
 
     $('btnAddEntry').addEventListener('click', () => {
-        entries.push({ description: '', quantity: 1, unit: 'Std.', unitPrice: 0, vatRate: defaultVatRate() });
+        entries.push({ description: '', details: '', quantity: 1, unit: 'Std.', unitPrice: 0, vatRate: defaultVatRate() });
         renderEntries();
     });
     $('btnAddDocReduction').addEventListener('click', () => {
@@ -412,7 +430,7 @@
         $('fInterestAmount').value = draft.interestAmount ?? '';
 
         entries = draft.entries.map(e => ({
-            description: e.description, quantity: e.quantity, unit: e.unit,
+            description: e.description, details: e.details || '', quantity: e.quantity, unit: e.unit,
             unitPrice: e.unitPrice, vatRate: e.vatRate,
         }));
         // Mehrbasige Rabatte bearbeitet der Editor als „auf den ganzen Beleg".
@@ -425,7 +443,7 @@
 
     function buildDraftPayload() {
         const entryDtos = entries.map(e => ({
-            description: e.description, quantity: e.quantity, unitPrice: e.unitPrice,
+            description: e.description, details: e.details, quantity: e.quantity, unitPrice: e.unitPrice,
             vatRate: e.vatRate, unit: e.unit,
         }));
         const reductionDtos = reductions.map(r => ({

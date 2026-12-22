@@ -25,6 +25,7 @@ public sealed partial class DocumentEngine
             DocumentId = documentId,
             Kind = DocumentEntryKind.Position,
             Description = e.Description.Trim(),
+            Details = e.Details?.Trim() ?? "",
             Quantity = Math.Round(e.Quantity, 4, MidpointRounding.AwayFromZero),
             UnitPrice = e.UnitPrice,
             VatRate = e.VatRate,
@@ -141,6 +142,7 @@ public sealed partial class DocumentEngine
         var entries = positions.Select(l => new DocumentEntryDto
         {
             Description = l.Description,
+            Details = l.Details,
             Quantity = l.Quantity,
             UnitPrice = l.UnitPrice,
             VatRate = l.VatRate,
@@ -189,6 +191,7 @@ public sealed partial class DocumentEngine
             SortOrder = l.SortOrder,
             Kind = l.Kind,
             Description = l.Description,
+            Details = l.Details,
             Quantity = l.Quantity * sign,
             UnitPrice = l.UnitPrice,
             VatRate = l.VatRate,

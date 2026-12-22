@@ -58,7 +58,7 @@ public sealed class MinimalLayout
         new("TitleDunning", "Titel Mahnung", Title, "mahnung"),
         new("NumberPrefix", "Vor der Nummer", "Number", "Nr."),
         new("PeriodPrefix", "Vor dem Leistungszeitraum", "Meta", "Leistung:"),
-        new("ColDescription", "Spalte Bezeichnung", Table, "Leistung."),
+        new("ColDescription", "Spalte Artikel", Table, "Artikel."),
         new("ColQuantity", "Spalte Menge", Table, "Menge."),
         new("ColPrice", "Spalte Preis", Table, "Preis."),
         new("ColUnitPrice", "Spalte Preis (mit Betrag)", Table, "Preis / Einheit."),
@@ -66,6 +66,9 @@ public sealed class MinimalLayout
         new("Total", "Summenzeile", Table, "Gesamt"),
         new("Thanks", "Schlusszeile", "Thanks", "Vielen Dank."),
     ];
+
+    // Unbekannte Elemente schickt nur ein Editor, der vor einem Update geöffnet wurde.
+    private const string StalePage = "floq wurde aktualisiert. Bitte die Seite neu laden und das Layout noch einmal speichern.";
 
     private const string TextKeyPrefix = "Text.";
 
@@ -130,7 +133,7 @@ public sealed class MinimalLayout
         foreach (var b in blocks)
         {
             var d = DefaultBlocks.FirstOrDefault(x => x.Key == b.Key);
-            if (d is null) { errors.Add($"Unbekannter Block '{b.Key}'."); continue; }
+            if (d is null) { errors.Add(StalePage); continue; }
 
             var width = d.Width is null ? null : b.Width ?? d.Width;
             var fontSize = d.FontSize is null ? null : b.FontSize ?? d.FontSize;
@@ -159,7 +162,7 @@ public sealed class MinimalLayout
         foreach (var t in texts)
         {
             var d = DefaultTexts.FirstOrDefault(x => x.Key == t.Key);
-            if (d is null) { errors.Add($"Unbekannter Text '{t.Key}'."); continue; }
+            if (d is null) { errors.Add(StalePage); continue; }
             var value = t.Value?.Trim() ?? "";
             if (value.Length > MaxTextLength)
                 errors.Add($"{d.Label}: höchstens {MaxTextLength} Zeichen.");
@@ -173,6 +176,6 @@ public sealed class MinimalLayout
 
         if (items.GroupBy(i => i.Key).Any(g => g.Count() > 1))
             errors.Add("Ein Element ist doppelt enthalten.");
-        return (items, errors);
+        return (items, errors.Distinct().ToList());
     }
 }

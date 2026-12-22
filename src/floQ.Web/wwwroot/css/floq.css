@@ -502,6 +502,24 @@ a.kpi:hover .kpi-value { color: #000; }
     border-radius: 0;
 }
 .entries-table input.num { font-family: var(--font-mono); font-size: 13.5px; text-align: right; }
+.entries-table textarea.entry-details {
+    display: block;
+    width: 100%;
+    margin-top: 8px;
+    border: 0;
+    background: none;
+    font-family: var(--font-ui);
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--ink-3);
+    padding: 0 0 4px;
+    border-bottom: 1px solid transparent;
+    resize: none;
+    overflow: hidden;
+}
+.entries-table textarea.entry-details::placeholder { color: var(--muted-2); }
+.entries-table textarea.entry-details:focus { outline: none; border-bottom-color: var(--ink); }
+.entries-table textarea.entry-details:disabled { -webkit-text-fill-color: var(--ink-3); opacity: 1; }
 .entries-table input:focus { outline: none; border-bottom-color: var(--ink); }
 .entries-table input:disabled { color: var(--ink-2); -webkit-text-fill-color: var(--ink-2); opacity: 1; }
 /* Berechnetes Netto: read-only, ohne Unterstrich. */

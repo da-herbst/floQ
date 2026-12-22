@@ -59,6 +59,7 @@
 .min-items .r { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .min-items .desc { font-weight: 600; }
 .min-items tbody { break-inside: avoid; }
+.min-items .details td { padding-top: 0.8mm; font-size: 0.85em; font-weight: 300; white-space: pre-line; overflow-wrap: anywhere; }
 .min-items .sub td { padding-top: 0.8mm; font-size: 0.85em; font-weight: 300; }
 
 .min-totals { margin: 13mm 0 0 auto; width: 66mm; break-inside: avoid; }

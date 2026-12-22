@@ -25,7 +25,10 @@ public sealed class DocumentResult
 /// in dieser Liste (<see cref="DocumentReductionDto.BaseIndexes"/>).</summary>
 public sealed class DocumentEntryDto
 {
+    /// <summary>Artikel (kurze Zeile, Pflicht).</summary>
     public string Description { get; set; } = "";
+    /// <summary>Bezeichnung unter dem Artikel (mehrzeilig, optional).</summary>
+    public string? Details { get; set; }
     public decimal Quantity { get; set; }
     public decimal UnitPrice { get; set; }
     public decimal VatRate { get; set; }

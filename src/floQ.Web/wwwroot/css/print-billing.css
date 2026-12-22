@@ -169,3 +169,6 @@
     padding-top: 4px;
     margin-top: 2px;
 }
+
+/* Bezeichnung unter dem Artikel (mehrzeilig). */
+.entry-details { font-size: 0.9em; padding-top: 0.6mm; white-space: pre-line; overflow-wrap: anywhere; }

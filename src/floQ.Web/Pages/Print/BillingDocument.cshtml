@@ -225,7 +225,7 @@
                 <thead>
                     <tr>
                         @if (Model.IsVisible("TableColPos")) { <th class="col-pos">Pos.</th> }
-                        @if (Model.IsVisible("TableColDesc")) { <th class="col-desc">Bezeichnung</th> }
+                        @if (Model.IsVisible("TableColDesc")) { <th class="col-desc">Artikel</th> }
                         @if (Model.IsVisible("TableColPrice")) { <th class="col-price">Einzelpreis</th> }
                         @if (Model.IsVisible("TableColQty")) { <th class="col-qty">Menge</th> }
                         @if (Model.IsVisible("TableColTotal")) { <th class="col-total">@(Model.IsSmallBusiness ? "Betrag" : "Netto")</th> }
@@ -240,7 +240,7 @@
                     <tbody class="entry-group">
                         <tr>
                             @if (Model.IsVisible("TableColPos")) { <td class="col-pos">@($"{pos++}.")</td> }
-                            @if (Model.IsVisible("TableColDesc")) { <td class="col-desc">@main.Description</td> }
+                            @if (Model.IsVisible("TableColDesc")) { <td class="col-desc">@main.Description@if (main.Details != "") { <div class="entry-details">@main.Details</div> }</td> }
                             @if (Model.IsVisible("TableColPrice")) { <td class="col-price">@main.UnitPrice.ToString("N2") €</td> }
                             @if (Model.IsVisible("TableColQty")) { <td class="col-qty">@FormatQuantity(main.Quantity) @main.Unit</td> }
                             @if (Model.IsVisible("TableColTotal")) { <td class="col-total">@main.Net.ToString("N2") €</td> }

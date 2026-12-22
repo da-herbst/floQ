@@ -184,9 +184,11 @@ public sealed partial class DocumentEngine
         {
             foreach (var entry in draft.Entries)
             {
-                var name = string.IsNullOrWhiteSpace(entry.Description) ? "(ohne Bezeichnung)" : entry.Description;
+                var name = string.IsNullOrWhiteSpace(entry.Description) ? "(ohne Artikel)" : entry.Description;
                 if (string.IsNullOrWhiteSpace(entry.Description))
-                    errors.Add("Position ohne Bezeichnung.");
+                    errors.Add("Position ohne Artikel.");
+                if (entry.Details?.Trim().Length > DocumentEntry.MaxDetailsLength)
+                    errors.Add($"Position '{name}': Die Bezeichnung darf höchstens {DocumentEntry.MaxDetailsLength} Zeichen haben.");
                 if (entry.Quantity <= 0)
                     errors.Add($"Position '{name}': Menge fehlt.");
                 if (entry.UnitPrice == 0)

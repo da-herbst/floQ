@@ -103,6 +103,7 @@
                                     <td class="r">@main.UnitPrice.ToString("N2") €</td>
                                     @if (showLineTotal) { <td class="r">@main.Net.ToString("N2") €</td> }
                                 </tr>
+                                @if (main.Details != "") { <tr class="details"><td colspan="@(showLineTotal ? 4 : 3)">@main.Details</td></tr> }
                                 @foreach (var disc in group.Reductions)
                                 {
                                     <tr class="sub"><td colspan="3">@disc.Description @disc.ValueLabel</td><td class="r">@disc.Net.ToString("N2") €</td></tr>

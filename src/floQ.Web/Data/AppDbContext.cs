@@ -169,6 +169,7 @@ public class AppDbContext(
             // der Minderungs-Basen — eine Basis aus einem fremden Beleg ist unmöglich.
             b.HasAlternateKey(e => new { e.Id, e.DocumentId });
             b.Property(e => e.Description).HasMaxLength(1024);
+            b.Property(e => e.Details).HasMaxLength(DocumentEntry.MaxDetailsLength);
             b.Property(e => e.Quantity).HasPrecision(18, 4);
             b.Property(e => e.UnitPrice).HasPrecision(18, 4);
             b.Property(e => e.VatRate).HasPrecision(5, 2);

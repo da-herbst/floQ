@@ -25,6 +25,8 @@ public enum DocumentEntryKind
 /// </summary>
 public class DocumentEntry : TenantScopedEntity
 {
+    public const int MaxDetailsLength = 4000;
+
     public int Id { get; set; }
 
     public int DocumentId { get; set; }
@@ -32,7 +34,11 @@ public class DocumentEntry : TenantScopedEntity
 
     public DocumentEntryKind Kind { get; set; } = DocumentEntryKind.Position;
 
+    /// <summary>Artikel: kurze Zeile (Pflicht), Freitext.</summary>
     public string Description { get; set; } = "";
+
+    /// <summary>Bezeichnung unter dem Artikel, mehrzeilig; "" = keine.</summary>
+    public string Details { get; set; } = "";
     public decimal Quantity { get; set; }
     public decimal UnitPrice { get; set; }
 
