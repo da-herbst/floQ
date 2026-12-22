@@ -66,7 +66,7 @@ public static class CompanyProfileApi
             profile.Email = Trimmed(req.Email);
             profile.Phone = Trimmed(req.Phone);
             profile.Website = Trimmed(req.Website);
-            profile.Iban = Trimmed(req.Iban)?.Replace(" ", "");
+            profile.Iban = Iban.Normalize(req.Iban);
             profile.Bic = Trimmed(req.Bic);
             profile.BankName = Trimmed(req.BankName);
             profile.IsSmallBusiness = req.IsSmallBusiness;

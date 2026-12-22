@@ -395,7 +395,7 @@
                     </div>
                     <div style="flex: 1; text-align: right;">
                         @if (Model.IsVisible("FooterContact") && !string.IsNullOrWhiteSpace(own.Email)) { <div>@own.Email</div> }
-                        @if (fHasBank) { <div>IBAN @floQ.Web.Pages.Print.BillingDocumentModel.FormatIban(own.Iban)</div> }
+                        @if (fHasBank) { <div>IBAN @floQ.Domain.Settings.Iban.Format(own.Iban)</div> }
                     </div>
                 </div>
             </div>

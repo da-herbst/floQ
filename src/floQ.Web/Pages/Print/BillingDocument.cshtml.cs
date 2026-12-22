@@ -345,9 +345,6 @@ public class BillingDocumentModel(AppDbContext db, ITenantContext tenantContext,
         _ => DocumentType.PaymentReminder
     };
 
-    internal static string FormatIban(string? iban)
-        => string.IsNullOrWhiteSpace(iban) ? "" : string.Join(" ", iban.Replace(" ", "").Chunk(4).Select(c => new string(c)));
-
     private static string FormatPeriod(DateTime startUtc, DateTime endUtc)
         => $"{ViennaTime.ToVienna(startUtc):dd.MM.yyyy} – {ViennaTime.ToVienna(endUtc):dd.MM.yyyy}";
 

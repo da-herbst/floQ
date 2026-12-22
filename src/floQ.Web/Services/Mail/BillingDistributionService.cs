@@ -1,5 +1,6 @@
 using System.Net;
 using System.Security.Cryptography;
+using floQ.Domain.Settings;
 using floQ.Domain.Billing;
 using floQ.Web.Data;
 using floQ.Web.Services.Pdf;
@@ -175,7 +176,7 @@ public class BillingDistributionService(
         {
             !string.IsNullOrWhiteSpace(c.Email) ? $"<a href=\"mailto:{H(c.Email)}\" style=\"color: #8a8a86; text-decoration: none;\">{H(c.Email)}</a>" : null,
             !string.IsNullOrWhiteSpace(c.VatId) ? $"UID {H(c.VatId)}" : null,
-            !string.IsNullOrWhiteSpace(c.Iban) ? $"IBAN {H(c.Iban)}" : null
+            !string.IsNullOrWhiteSpace(c.Iban) ? $"IBAN {H(Iban.Format(c.Iban))}" : null
         }.Where(s => !string.IsNullOrWhiteSpace(s)));
         return $@"<div style=""font-size: 13.5px; font-weight: 700; color: #111111;"">{H(c.LegalName)}</div>
       <div style=""font-size: 12.5px; color: #8a8a86; line-height: 1.7; margin-top: 4px;"">{H(addressLine)}<br/>{contactLine}</div>";
@@ -190,7 +191,7 @@ public class BillingDistributionService(
         if (!string.IsNullOrWhiteSpace(addr)) lines.Add(addr);
         if (!string.IsNullOrWhiteSpace(c.Email)) lines.Add(c.Email!);
         if (!string.IsNullOrWhiteSpace(c.VatId)) lines.Add($"UID {c.VatId}");
-        if (!string.IsNullOrWhiteSpace(c.Iban)) lines.Add($"IBAN {c.Iban}");
+        if (!string.IsNullOrWhiteSpace(c.Iban)) lines.Add($"IBAN {Iban.Format(c.Iban)}");
         return string.Join("\n", lines);
     }
 

@@ -180,7 +180,7 @@
         }
         @if (!string.IsNullOrWhiteSpace(own?.Iban))
         {
-            <div class="gap">IBAN @BillingDocumentModel.FormatIban(own.Iban)</div>
+            <div class="gap">IBAN @floQ.Domain.Settings.Iban.Format(own.Iban)</div>
             @if (!string.IsNullOrWhiteSpace(own.Bic)) { <div>BIC @own.Bic</div> }
         }
     </div>
