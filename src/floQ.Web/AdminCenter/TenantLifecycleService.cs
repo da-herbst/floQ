@@ -36,6 +36,8 @@ public class TenantLifecycleService(
     [
         typeof(Domain.Billing.ReminderInvoice),
         typeof(Domain.Billing.Payment),
+        typeof(Domain.Billing.DocumentReductionBase),
+        typeof(Domain.Billing.DocumentReduction),
         typeof(Domain.Billing.DocumentEntry),
         typeof(Domain.Billing.DocumentDistribution),
         typeof(Domain.Billing.Document),
@@ -69,7 +71,9 @@ public class TenantLifecycleService(
         // ReminderInvoice→Invoice ist RESTRICT, Rest CASCADE/SET NULL).
         await db.ReminderInvoices.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ExecuteDeleteAsync(ct);
         await db.Payments.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ExecuteDeleteAsync(ct);
+        await db.DocumentReductionBases.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ExecuteDeleteAsync(ct);
         await db.DocumentEntries.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ExecuteDeleteAsync(ct);
+        await db.DocumentReductions.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ExecuteDeleteAsync(ct);
         await db.DocumentDistributions.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ExecuteDeleteAsync(ct);
         await db.Documents.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ExecuteDeleteAsync(ct);
         await db.Customers.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ExecuteDeleteAsync(ct);
