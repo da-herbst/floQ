@@ -149,6 +149,7 @@ public sealed partial class DocumentEngine(
             Status = DocumentStatus.Draft,
             OriginalInvoiceId = invoice.Id,
             CustomerId = invoice.CustomerId,
+            LayoutId = invoice.LayoutId,
             CreatedByUserId = userId
         };
 
@@ -185,6 +186,7 @@ public sealed partial class DocumentEngine(
             Status = DocumentStatus.Draft,
             OriginalInvoiceId = invoice.Id,
             CustomerId = invoice.CustomerId,
+            LayoutId = invoice.LayoutId,
             CreatedByUserId = userId
         };
 
@@ -227,6 +229,7 @@ public sealed partial class DocumentEngine(
             Status = DocumentStatus.Draft,
             ReminderLevel = level,
             CustomerId = invoice.CustomerId,
+            LayoutId = invoice.LayoutId,
             ReminderDueDate = ViennaTime.ToUtc(ViennaTime.Today.AddDays(14)),
             ReminderFee = fee,
             InterestRate = levelConfig?.DefaultInterestRate,

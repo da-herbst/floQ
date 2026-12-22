@@ -17,6 +17,7 @@
     let reductions = [];   // Rabatte als Definition: { mode, percent, fixedAmount, vatRate, label, base }
                            // base = Index der Position (Positionsrabatt) | 'all' (Gesamtrabatt) | null (Festbetrag)
     let customers = [];    // Kundenstamm für die Empfänger-Auswahl
+    let layouts = [];      // Beleg-Layouts des Tenants
     let articles = [];     // Artikelstamm für die Positionen (Freitext bleibt möglich)
 
     const $ = id => document.getElementById(id);
@@ -442,7 +443,7 @@
 
     // ── Laden ───────────────────────────────────────────────────────────
     async function load() {
-        detail = await floqApi.get(`/api/v1/documents/${docId}`);
+        [detail, layouts] = await Promise.all([floqApi.get(`/api/v1/documents/${docId}`), floqApi.get('/api/v1/document-layouts')]);
         $('docTypeName').textContent = detail.typeName;
         $('docNumber').textContent = detail.number || '';
         $('asideNumber').textContent = detail.number || '–';
@@ -571,6 +572,7 @@
             type: detail.type,
             documentDateVienna: $('fDate').value || new Date().toISOString().substring(0, 10),
             customerId: draft.customerId,
+            layoutId: draft.layoutId,
             note: val('fNote'),
             paymentTermDays: num('fPaymentTermDays'),
             paymentTermDiscountDays: num('fPaymentTermDiscountDays'),
@@ -619,15 +621,38 @@
 
     // ── Vorschau ────────────────────────────────────────────────────────
     /* Fehlende Absenderdaten schon in der Vorschau melden, nicht erst beim Abschluss. */
-    async function renderSenderHint() {
-        const { missingSenderFields: missing } = await floqApi.get('/api/v1/company-profile/');
+    function renderSenderHint() {
+        const missing = detail.missingSenderFields;
         $('senderHintText').textContent = `Dein Absender ist unvollständig: ${missing.join(', ')}.`;
         $('senderHint').hidden = missing.length === 0;
     }
 
+    /* Layout-Auswahl: leer = Standard. Das klassische Layout ist nicht gestaltbar. */
+    function renderLayoutChoice() {
+        const standard = layouts.find(l => l.isDefault);
+        const chosen = layouts.find(l => l.id === detail.layoutId) || standard;
+        hFill($('fLayout'), [
+            h('option', { value: '' }, `Standard (${standard.name})`),
+            ...layouts.map(l => h('option', { value: l.id }, l.name)),
+        ]);
+        $('fLayout').value = detail.layoutId ?? '';
+        $('fLayout').disabled = !isDraft();
+        $('layoutLink').textContent = chosen.template === 1 ? 'Layout bearbeiten' : 'Layouts verwalten';
+        $('layoutLink').href = chosen.template === 1
+            ? `/Settings/DocumentLayout?id=${chosen.id}&documentId=${docId}`
+            : '/Settings/DocumentLayouts';
+    }
+
+    $('fLayout').addEventListener('change', async () => {
+        const before = draft.layoutId;
+        draft.layoutId = Number($('fLayout').value) || null;
+        if (!await save(true)) draft.layoutId = before;
+        refreshPreview();
+    });
+
     function refreshPreview() {
-        $('layoutLink').href = `/Settings/DocumentLayout?documentId=${docId}`;
-        renderSenderHint().catch(e => floqToast(e.message, true));
+        renderLayoutChoice();
+        renderSenderHint();
         floqPdfFrame($('previewFrame'), $('previewLoading'), `/api/v1/documents/${docId}/pdf?ts=${Date.now()}`);
     }
 

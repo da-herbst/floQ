@@ -1,3 +1,4 @@
+using floQ.Web.Services.Documents;
 using System.Net;
 using System.Security.Cryptography;
 using floQ.Domain.Settings;
@@ -40,7 +41,8 @@ public class BillingDistributionService(
         // PDF-Snapshot rendern (exakt diese Datei liefert später die Landing-Page).
         var tenantId = tenantContext.TenantId;
         string? letterheadFullPath = null;
-        var letterheadRelPath = profile?.EffectiveLetterheadPdfPath;
+        var layout = await db.EffectiveLayoutAsync(doc.LayoutId, ct);
+        var letterheadRelPath = profile?.GetLetterheadPdfPath(layout.Template);
         if (!string.IsNullOrWhiteSpace(letterheadRelPath) && storage.Exists(tenantId, letterheadRelPath))
             letterheadFullPath = storage.Resolve(tenantId, letterheadRelPath);
 

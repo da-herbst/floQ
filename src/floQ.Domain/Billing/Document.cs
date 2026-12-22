@@ -36,6 +36,11 @@ public abstract class Document : TenantScopedEntity
     public int? CustomerId { get; set; }
     public Customer? Customer { get; set; }
 
+    /// <summary>Gewähltes Layout; null = Standard des Tenants. Der Abschluss legt es fest,
+    /// damit ein späterer Wechsel des Standards fertige Belege nicht verändert.</summary>
+    public int? LayoutId { get; set; }
+    public DocumentLayout? Layout { get; set; }
+
     // Empfänger-Snapshot (autarker Beleg)
     public string? RecipientName { get; set; }
     public string? RecipientAddress { get; set; }

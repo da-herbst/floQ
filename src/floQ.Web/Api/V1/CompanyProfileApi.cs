@@ -25,7 +25,7 @@ public static class CompanyProfileApi
 
         api.MapGet("/", async (AppDbContext db, CancellationToken ct) =>
         {
-            var profile = await db.CompanyProfiles.AsNoTracking().FirstOrDefaultAsync(ct);
+            var profile = await db.CompanyProfiles.AsNoTracking().Include(p => p.DefaultLayout).FirstOrDefaultAsync(ct);
             if (profile is null) return Fail("Kein Firmenprofil vorhanden.", 404);
             return Ok(new
             {
@@ -43,18 +43,17 @@ public static class CompanyProfileApi
                 profile.BankName,
                 profile.IsSmallBusiness,
                 profile.TaxExemptionText,
-                profile.DocumentTemplate,
-                MissingSenderFields = profile.GetMissingSenderFields(),
+                DocumentTemplate = profile.DefaultLayout.Template,
+                profile.DefaultLayoutId,
+                DefaultLayoutName = profile.DefaultLayout.Name,
+                MissingSenderFields = profile.GetMissingSenderFields(profile.DefaultLayout.Template),
                 HasLetterhead = !string.IsNullOrEmpty(profile.LetterheadPdfPath)
             });
         });
 
         api.MapPut("/", async (AppDbContext db, [FromBody] UpdateProfileRequest req, CancellationToken ct) =>
         {
-            if (req.DocumentTemplate is { } template && !Enum.IsDefined(template))
-                return Fail("Unbekanntes Beleg-Layout.");
-
-            var profile = await db.CompanyProfiles.FirstOrDefaultAsync(ct);
+            var profile = await db.CompanyProfiles.Include(p => p.DefaultLayout).FirstOrDefaultAsync(ct);
             if (profile is null) return Fail("Kein Firmenprofil vorhanden.", 404);
 
             profile.LegalName = req.LegalName.Trim();
@@ -71,8 +70,14 @@ public static class CompanyProfileApi
             profile.BankName = Trimmed(req.BankName);
             profile.IsSmallBusiness = req.IsSmallBusiness;
             profile.TaxExemptionText = Trimmed(req.TaxExemptionText);
-            // Optional im Vertrag: fehlt das Feld, bleibt das gewählte Layout.
-            profile.DocumentTemplate = req.DocumentTemplate ?? profile.DocumentTemplate;
+            // Optional im Vertrag: fehlt das Feld, bleibt das Standard-Layout. Sonst wird das älteste
+            // Layout dieser Druckvorlage Standard; gezielt wählen lässt es sich über /document-layouts.
+            if (req.DocumentTemplate is { } template && profile.DefaultLayout.Template != template)
+            {
+                var layout = await db.DocumentLayouts.Where(l => l.Template == template).OrderBy(l => l.Id).FirstOrDefaultAsync(ct);
+                if (layout is null) return Fail("Unbekanntes Beleg-Layout.");
+                profile.DefaultLayout = layout;
+            }
             profile.UpdatedAtUtc = DateTime.UtcNow;
 
             await db.SaveChangesAsync(ct);

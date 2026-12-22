@@ -204,6 +204,9 @@ public sealed partial class DocumentEngine
                 .MaxAsync(ct);
         }
 
+        var layout = await _db.EffectiveLayoutAsync(doc.LayoutId, ct);
+        var profile = await _db.CompanyProfiles.AsNoTracking().SingleAsync(ct);
+
         return new DocumentDetailDto
         {
             Id = doc.Id,
@@ -216,6 +219,8 @@ public sealed partial class DocumentEngine
             CustomerId = doc.CustomerId,
             CustomerName = customerName,
             RecipientEmail = !string.IsNullOrWhiteSpace(doc.RecipientEmail) ? doc.RecipientEmail : customerEmail,
+            LayoutId = doc.LayoutId,
+            MissingSenderFields = profile.GetMissingSenderFields(layout.Template),
             OriginalInvoiceId = originalInvoiceId,
             OriginalInvoiceNumber = originalNumber,
             HasExistingCancellation = hasExistingCancellation,

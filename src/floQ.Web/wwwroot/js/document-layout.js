@@ -1,9 +1,11 @@
-/* Layout-Editor „Minimal" über /api/v1/document-layout.
+/* Layout-Editor über /api/v1/document-layouts/{id}.
    Arbeitet direkt auf der Druckvorlage: data-block = verschiebbarer Block,
    data-text = fester Text. Alle Maße in mm vom Blattrand. */
 (() => {
-    const API = '/api/v1/document-layout';
     const $ = id => document.getElementById(id);
+    const { layoutId, draftId } = $('leEditor').dataset;   // draftId: Entwurf, aus dem der Editor geöffnet wurde
+    const API = `/api/v1/document-layouts/${layoutId}`;
+    const LOGO_API = '/api/v1/document-layout/logo';        // ein Logo für alle Layouts
     const page = $('lePage');
     // Grenzen wie MinimalLayout.ToItems — der Server prüft verbindlich.
     const PAGE_W = 210, TABLE_MIN_TOP = 24, LINE_MIN_TOP = 150, TABLE_MAX_TOP = 200, MAX_TOP = 292;
@@ -44,8 +46,7 @@
     function renderButtons() {
         $('btnUndo').disabled = index <= 0;
         $('btnRedo').disabled = index >= history.length - 1;
-        // Noch nicht aktiv: Speichern ohne Änderung aktiviert das Layout.
-        $('btnSave').disabled = isActive && !isDirty();
+        $('btnSave').disabled = !isDirty();
     }
 
     // ── Darstellung ─────────────────────────────────────────────────────
@@ -303,7 +304,7 @@
         const form = new FormData();
         form.append('file', file);
         try {
-            const res = await fetch(`${API}/logo`, { method: 'POST', body: form });
+            const res = await fetch(LOGO_API, { method: 'POST', body: form });
             const body = await res.json().catch(() => null);
             if (!body?.success) throw new Error(body?.errorMessage || 'Das Logo konnte nicht hochgeladen werden.');
             const isFirst = !logo;
@@ -336,7 +337,7 @@
             text: 'Belege werden dann ohne Logo gedruckt.',
         })) return;
         try {
-            await floqApi.del(`${API}/logo`);
+            await floqApi.del(LOGO_API);
             logo = null;
             renderLogo();
             select('Logo');
@@ -373,30 +374,62 @@
         isActive = data.isActive;
         savedState = state();
         history = [savedState]; index = 0;
-        $('activateNote').hidden = isActive;
+        renderDefault();
         renderLogo();
         renderAll();
     }
 
+    function renderDefault() {
+        $('defaultNote').textContent = isActive
+            ? 'Dieses Layout ist dein Standard.'
+            : 'Dieses Layout ist nicht dein Standard. Es gilt nur für Belege, an denen du es auswählst.';
+        $('btnDefault').hidden = isActive;
+    }
+
+    const payload = () => ({
+        blocks: Object.values(blocks).map(({ key, top, left, width, fontSize, isVisible }) => ({ key, top, left, width, fontSize, isVisible })),
+        texts: Object.values(texts).map(({ key, value }) => ({ key, value })),
+    });
+
     $('btnSave').addEventListener('click', async () => {
         try {
-            load(await floqApi.put(`${API}/`, {
-                activate: true,
-                blocks: Object.values(blocks).map(({ key, top, left, width, fontSize, isVisible }) => ({ key, top, left, width, fontSize, isVisible })),
-                texts: Object.values(texts).map(({ key, value }) => ({ key, value })),
-            }));
-            floqToast('Layout gespeichert. Deine Belege verwenden es ab sofort.');
+            load(await floqApi.put(API, payload()));
+            floqToast('Layout gespeichert.');
         } catch (e) { floqToast(e.message, true); }
     });
 
+    $('btnDefault').addEventListener('click', async () => {
+        try {
+            await floqApi.post(`${API}/default`);
+            isActive = true;
+            renderDefault();
+            floqToast('Dieses Layout ist jetzt dein Standard.');
+        } catch (e) { floqToast(e.message, true); }
+    });
+
+    /* Aktuellen Stand unter neuem Namen speichern; das geöffnete Layout bleibt, wie es war.
+       Aus einem Entwurf heraus bekommt dieser gleich das neue Layout. */
+    $('btnSaveAs').addEventListener('click', () => floqLayoutName({
+        eyebrow: 'Neues Layout', title: 'Als neues Layout speichern',
+        onSubmit: async ({ name }) => {
+            const created = await floqApi.post('/api/v1/document-layouts', { name, ...payload() });
+            if (draftId) {
+                const url = `/api/v1/documents/${draftId}/draft`;
+                await floqApi.put(url, { ...await floqApi.get(url), layoutId: created.id });
+            }
+            savedState = state();   // kein „Änderungen verwerfen?" beim Wechsel
+            window.location.href = `/Settings/DocumentLayout?id=${created.id}${draftId ? `&documentId=${draftId}` : ''}`;
+        },
+    }));
+
     $('btnReset').addEventListener('click', async () => {
         if (!await floqConfirm({
-            eyebrow: 'Beleg-Layout', title: 'Auf Standard zurücksetzen?', confirm: 'Zurücksetzen',
+            eyebrow: 'Beleg-Layout', title: 'Auf Ausgangswerte zurücksetzen?', confirm: 'Zurücksetzen',
             text: 'Alle verschobenen Blöcke und geänderten Texte gehen verloren. Dein Logo bleibt.',
         })) return;
         try {
-            load(await floqApi.del(`${API}/`));
-            floqToast('Standard wiederhergestellt.');
+            load(await floqApi.post(`${API}/reset`));
+            floqToast('Ausgangswerte wiederhergestellt.');
         } catch (e) { floqToast(e.message, true); }
     });
 
@@ -408,7 +441,7 @@
         el.addEventListener('focus', () => { if (blocks[el.dataset.block] && selected !== el.dataset.block) select(el.dataset.block); });
     });
     // Schrift abwarten: der Auswahlrahmen misst den gesetzten Text.
-    Promise.all([floqApi.get(`${API}/`), document.fonts.ready])
+    Promise.all([floqApi.get(API), document.fonts.ready])
         .then(async ([data]) => { load(data); if (logo) { await logoImg().decode().catch(() => { }); renderBox(); } })
         .catch(e => floqToast(e.message, true));
 })();

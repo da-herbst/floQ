@@ -30,11 +30,14 @@ public sealed partial class DocumentEngine
         // Kunden-Verknüpfung nur auf einen Kunden dieses Mandanten (der FK allein kennt keinen Tenant).
         if (draft.CustomerId.HasValue && !await _db.Customers.AnyAsync(c => c.Id == draft.CustomerId.Value, ct))
             return DocumentResult.Fail("Kunde nicht gefunden.");
+        if (draft.LayoutId.HasValue && !await _db.DocumentLayouts.AnyAsync(l => l.Id == draft.LayoutId.Value, ct))
+            return DocumentResult.Fail("Layout nicht gefunden.");
 
         // Gemeinsame Felder. Die Belegnummer wird bewusst NICHT übernommen —
         // sie wird ausschließlich beim Abschluss gezogen.
         doc.Date = ViennaTime.ToUtc(draft.DocumentDateVienna);
         doc.Note = draft.Note;
+        doc.LayoutId = draft.LayoutId;
         doc.PaymentTermDays = draft.PaymentTermDays;
         doc.PaymentTermDiscountDays = draft.PaymentTermDiscountDays;
         doc.DiscountRate = draft.DiscountRate;
@@ -286,6 +289,7 @@ public sealed partial class DocumentEngine
             DocumentDateVienna = ViennaTime.ToVienna(doc.Date),
             CustomerId = doc.CustomerId,
             Note = doc.Note,
+            LayoutId = doc.LayoutId,
             PaymentTermDays = doc.PaymentTermDays,
             PaymentTermDiscountDays = doc.PaymentTermDiscountDays,
             DiscountRate = doc.DiscountRate,

@@ -1,0 +1,33 @@
+@page
+@model floQ.Web.Pages.Settings.DocumentLayoutsModel
+@{
+    Layout = "_LayoutApp";
+    ViewData["Title"] = "Beleg-Layouts";
+    ViewData["NavActive"] = "settings";
+}
+
+<div class="page-head">
+    <div>
+        <div class="page-title">Beleg-Layouts</div>
+        <div class="page-sub">So sehen deine Belege aus. Eines ist dein Standard, am einzelnen Beleg kannst du ein anderes wählen.</div>
+    </div>
+    <button class="btn btn-primary" type="button" id="btnNewLayout">+&nbsp;&nbsp;Neues Layout</button>
+</div>
+
+<div class="two-col">
+    <div class="ent-list topline" id="layoutList"><div class="ent-empty">Lädt …</div></div>
+    <aside>
+        <div class="sb-heading">Gut zu wissen</div>
+        <div class="aside-note" style="padding-top:16px">Der Standard gilt für alle Entwürfe, an denen du nichts anderes gewählt hast. Gewählt wird im Beleg unter „Vorschau“.</div>
+        <div class="aside-note" style="padding-top:12px">Beim Abschließen wird das Layout am Beleg festgehalten. Ein neuer Standard ändert fertige Belege nicht. Gestaltest du ein Layout um, gilt das aber auch für fertige Belege, die es verwenden. Lege dafür lieber ein neues an.</div>
+        <div class="aside-note" style="padding-top:12px">Dein Logo gilt für alle gestaltbaren Layouts.</div>
+    </aside>
+</div>
+
+<partial name="_LayoutNameModal" />
+
+@section Scripts {
+    <script src="~/js/api.js" asp-append-version="true"></script>
+    <script src="~/js/layout-name-modal.js" asp-append-version="true"></script>
+    <script src="~/js/document-layouts.js" asp-append-version="true"></script>
+}

@@ -1,4 +1,5 @@
 @page
+@using floQ.Domain.Billing
 @model floQ.Web.Pages.Settings.DocumentLayoutModel
 @{
     Layout = "_LayoutApp";
@@ -15,19 +16,22 @@
 
 <div class="page-head">
     <div>
-        <div class="page-title">Beleg-Layout</div>
-        <div class="page-sub">Blöcke ziehen, feste Texte per Doppelklick ändern.@(shown) <span id="activateNote" hidden>Mit „Speichern“ wird dieses Layout für alle deine Belege verwendet.</span></div>
+        <div class="page-title">Layout „@Model.Current.Name“</div>
+        <div class="page-sub">Blöcke ziehen, feste Texte per Doppelklick ändern.@(shown)</div>
+        <div class="page-sub"><span id="defaultNote"></span> <button class="btn-text" type="button" id="btnDefault" hidden>Als Standard festlegen</button></div>
     </div>
     <div class="hstack">
         @if (Model.DocumentId is { } documentId)
         {
             <a class="btn-text" href="/Billing/Document?id=@documentId">Zurück zum Beleg</a>
         }
+        <a class="btn-text" href="/Settings/DocumentLayouts">Alle Layouts</a>
+        <button class="btn btn-secondary" type="button" id="btnSaveAs">Als neues Layout speichern</button>
         <button class="btn btn-primary" type="button" id="btnSave" disabled>Speichern</button>
     </div>
 </div>
 
-<div class="le-editor">
+<div class="le-editor" id="leEditor" data-layout-id="@Model.Current.Id" data-draft-id="@(Model.DocumentId == Model.Print.Id && Model.Print.Document.Status == DocumentStatus.Draft ? Model.DocumentId : null)">
     <div class="le-main">
         <div class="le-toolbar">
             <button class="btn-text" type="button" id="btnUndo" title="Strg/⌘ + Z" disabled>Rückgängig</button>
@@ -64,7 +68,7 @@
                 <button class="btn btn-secondary" type="button" id="btnLogoUpload">Logo hochladen</button>
                 <button class="btn-text" type="button" id="btnLogoDelete">Entfernen</button>
             </div>
-            <div class="aside-note">SVG, PNG oder JPG bis 2 MB. Am schärfsten druckt SVG. Du kannst die Datei auch auf das Blatt ziehen.</div>
+            <div class="aside-note">SVG, PNG oder JPG bis 2 MB. Am schärfsten druckt SVG. Du kannst die Datei auch auf das Blatt ziehen. Das Logo gilt für alle Layouts.</div>
         </div>
         <div class="le-texts" id="textFields"></div>
         <div class="le-fields">
@@ -76,11 +80,14 @@
         <div class="field-check" id="visibleField"><input type="checkbox" id="fVisible" /><label for="fVisible">Drucken</label></div>
         <div class="aside-note" id="blockNote"></div>
 
-        <button class="btn-text le-reset" type="button" id="btnReset">Layout auf Standard zurücksetzen</button>
+        <button class="btn-text le-reset" type="button" id="btnReset">Layout auf Ausgangswerte zurücksetzen</button>
     </aside>
 </div>
 
+<partial name="_LayoutNameModal" />
+
 @section Scripts {
     <script src="~/js/api.js" asp-append-version="true"></script>
+    <script src="~/js/layout-name-modal.js" asp-append-version="true"></script>
     <script src="~/js/document-layout.js" asp-append-version="true"></script>
 }

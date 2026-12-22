@@ -1,3 +1,4 @@
+using floQ.Domain.Billing;
 using System.Text;
 using Fido2NetLib;
 using Fido2NetLib.Objects;
@@ -118,11 +119,15 @@ public class PasskeyService(
                 Role = TenantRole.Owner
             });
 
+            var layouts = DocumentLayout.CreateDefaults(tenant.Id);
+            db.DocumentLayouts.AddRange(layouts);
+
             // CompanyProfile ist TenantScopedEntity → SaveChanges-Hook würde TenantId
             // aus dem (noch unaufgelösten) TenantContext lesen wollen. Daher hier explizit setzen.
             db.CompanyProfiles.Add(new CompanyProfile
             {
                 TenantId = tenant.Id,
+                DefaultLayout = layouts[0],
                 LegalName = "" // User füllt später unter /Settings/CompanyProfile
             });
         }

@@ -79,6 +79,8 @@ public sealed class DocumentDraftDto
     public DateTime DocumentDateVienna { get; set; }
     public int? CustomerId { get; set; }
     public string? Note { get; set; }
+    /// <summary>Gewähltes Layout (null = Standard-Layout).</summary>
+    public int? LayoutId { get; set; }
     public int? PaymentTermDays { get; set; }
     public int? PaymentTermDiscountDays { get; set; }
     public decimal? DiscountRate { get; set; }
@@ -140,6 +142,10 @@ public sealed class DocumentDetailDto
     public string? CustomerName { get; init; }
     /// <summary>Versand-Default: Empfänger-Snapshot, sonst Kundenstamm.</summary>
     public string? RecipientEmail { get; init; }
+    /// <summary>Gewähltes Layout (null = Standard-Layout).</summary>
+    public int? LayoutId { get; init; }
+    /// <summary>Pflichtangaben des Absenders, die mit dem Layout dieses Belegs fehlen.</summary>
+    public IReadOnlyList<string> MissingSenderFields { get; init; } = [];
     public int? OriginalInvoiceId { get; init; }
     public string? OriginalInvoiceNumber { get; init; }
     /// <summary>Nur Invoice: existiert bereits eine Stornorechnung?</summary>

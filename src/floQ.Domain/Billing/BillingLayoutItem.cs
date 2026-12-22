@@ -1,4 +1,3 @@
-using floQ.Domain.Settings;
 using floQ.Domain.Tenants;
 
 namespace floQ.Domain.Billing;
@@ -16,7 +15,8 @@ public class BillingLayoutItem : TenantScopedEntity
     public int Id { get; set; }
 
     /// <summary>Beleg-Layout, zu dem das Element gehört.</summary>
-    public DocumentTemplate Template { get; set; }
+    public int LayoutId { get; set; }
+    public DocumentLayout Layout { get; set; } = null!;
 
     /// <summary>Element-Schlüssel ("RecipientName", "Table", "TotalVat", …).</summary>
     public string Key { get; set; } = "";

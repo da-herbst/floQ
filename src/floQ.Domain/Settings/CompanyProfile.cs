@@ -1,3 +1,4 @@
+using floQ.Domain.Billing;
 using floQ.Domain.Tenants;
 
 namespace floQ.Domain.Settings;
@@ -38,19 +39,20 @@ public class CompanyProfile : TenantScopedEntity
     /// <summary>Pfad zu Vektor-Briefpapier unter /uploads/{tenantId}/letterhead/briefpapier.pdf.</summary>
     public string? LetterheadPdfPath { get; set; }
 
-    /// <summary>Beleg-Layout dieses Tenants.</summary>
-    public DocumentTemplate DocumentTemplate { get; set; } = DocumentTemplate.Classic;
+    /// <summary>Standard-Layout: gilt für alle Belege ohne eigene Layout-Wahl.</summary>
+    public int DefaultLayoutId { get; set; }
+    public DocumentLayout DefaultLayout { get; set; } = null!;
 
-    /// <summary>Briefpapier, das tatsächlich gedruckt wird: nur das Standard-Layout
-    /// ist dafür ausgelegt, andere bringen ihr eigenes Druckbild mit.</summary>
-    public string? EffectiveLetterheadPdfPath
-        => DocumentTemplate == DocumentTemplate.Classic ? LetterheadPdfPath : null;
+    /// <summary>Briefpapier, das mit dieser Druckvorlage tatsächlich gedruckt wird: nur die
+    /// klassische ist dafür ausgelegt, andere bringen ihr eigenes Druckbild mit.</summary>
+    public string? GetLetterheadPdfPath(DocumentTemplate template)
+        => template == DocumentTemplate.Classic ? LetterheadPdfPath : null;
 
     /// <summary>Pflichtangaben des Ausstellers (§11 UStG), die auf dem Beleg fehlen
     /// würden. Mit Briefpapier leer: dort steht der Absender auf dem Papier.</summary>
-    public IReadOnlyList<string> GetMissingSenderFields()
+    public IReadOnlyList<string> GetMissingSenderFields(DocumentTemplate template)
     {
-        if (!string.IsNullOrWhiteSpace(EffectiveLetterheadPdfPath)) return [];
+        if (!string.IsNullOrWhiteSpace(GetLetterheadPdfPath(template))) return [];
         return new[] { ("Name", LegalName), ("Straße", Street), ("PLZ", ZipCode), ("Ort", City) }
             .Where(f => string.IsNullOrWhiteSpace(f.Item2)).Select(f => f.Item1).ToList();
     }

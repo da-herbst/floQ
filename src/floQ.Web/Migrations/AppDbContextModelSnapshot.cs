@@ -103,6 +103,9 @@ namespace floQ.Web.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
 
+                    b.Property<int>("LayoutId")
+                        .HasColumnType("integer");
+
                     b.Property<double?>("Left")
                         .HasColumnType("double precision");
 
@@ -110,9 +113,6 @@ namespace floQ.Web.Migrations
                         .HasColumnType("double precision");
 
                     b.Property<int>("SortOrder")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("Template")
                         .HasColumnType("integer");
 
                     b.Property<Guid>("TenantId")
@@ -132,7 +132,7 @@ namespace floQ.Web.Migrations
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("TenantId", "Template", "Key", "DocumentType")
+                    b.HasIndex("LayoutId", "Key", "DocumentType")
                         .IsUnique();
 
                     b.ToTable("BillingLayoutItems");
@@ -270,6 +270,9 @@ namespace floQ.Web.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<int?>("LayoutId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Note")
                         .HasColumnType("text");
 
@@ -326,6 +329,8 @@ namespace floQ.Web.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CustomerId");
+
+                    b.HasIndex("LayoutId");
 
                     b.HasIndex("TenantId");
 
@@ -470,6 +475,41 @@ namespace floQ.Web.Migrations
                         {
                             t.HasCheckConstraint("CK_DocumentEntries_Kind", "(\"Kind\" = 0 AND \"ReductionId\" IS NULL) OR (\"Kind\" = 1 AND \"ReductionId\" IS NOT NULL AND \"UnitPrice\" <= 0)");
                         });
+                });
+
+            modelBuilder.Entity("floQ.Domain.Billing.DocumentLayout", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<int>("Template")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("DocumentLayouts");
                 });
 
             modelBuilder.Entity("floQ.Domain.Billing.DocumentNumberConfig", b =>
@@ -878,7 +918,7 @@ namespace floQ.Web.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("DocumentTemplate")
+                    b.Property<int>("DefaultLayoutId")
                         .HasColumnType("integer");
 
                     b.Property<string>("Email")
@@ -930,6 +970,8 @@ namespace floQ.Web.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DefaultLayoutId");
 
                     b.HasIndex("TenantId")
                         .IsUnique();
@@ -1195,6 +1237,17 @@ namespace floQ.Web.Migrations
                     b.HasDiscriminator().HasValue("Quote");
                 });
 
+            modelBuilder.Entity("floQ.Domain.Billing.BillingLayoutItem", b =>
+                {
+                    b.HasOne("floQ.Domain.Billing.DocumentLayout", "Layout")
+                        .WithMany("Items")
+                        .HasForeignKey("LayoutId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Layout");
+                });
+
             modelBuilder.Entity("floQ.Domain.Billing.Document", b =>
                 {
                     b.HasOne("floQ.Domain.Billing.Customer", "Customer")
@@ -1202,7 +1255,14 @@ namespace floQ.Web.Migrations
                         .HasForeignKey("CustomerId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("floQ.Domain.Billing.DocumentLayout", "Layout")
+                        .WithMany()
+                        .HasForeignKey("LayoutId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Customer");
+
+                    b.Navigation("Layout");
                 });
 
             modelBuilder.Entity("floQ.Domain.Billing.DocumentDistribution", b =>
@@ -1316,6 +1376,17 @@ namespace floQ.Web.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("floQ.Domain.Settings.CompanyProfile", b =>
+                {
+                    b.HasOne("floQ.Domain.Billing.DocumentLayout", "DefaultLayout")
+                        .WithMany()
+                        .HasForeignKey("DefaultLayoutId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DefaultLayout");
+                });
+
             modelBuilder.Entity("floQ.Domain.Tenants.UserTenant", b =>
                 {
                     b.HasOne("floQ.Domain.Tenants.Tenant", "Tenant")
@@ -1340,6 +1411,11 @@ namespace floQ.Web.Migrations
                     b.Navigation("Entries");
 
                     b.Navigation("Reductions");
+                });
+
+            modelBuilder.Entity("floQ.Domain.Billing.DocumentLayout", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("floQ.Domain.Billing.DocumentReduction", b =>

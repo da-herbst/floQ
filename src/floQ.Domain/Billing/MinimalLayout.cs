@@ -1,5 +1,3 @@
-using floQ.Domain.Settings;
-
 namespace floQ.Domain.Billing;
 
 /// <summary>Positionierter Block: Oberkante/links/Breite in mm vom Blattrand (A4), Schrift in pt.
@@ -13,7 +11,7 @@ public sealed record LayoutBlock(
 public sealed record LayoutText(string Key, string Label, string Block, string Value);
 
 /// <summary>
-/// Layout „Minimal" eines Tenants: Blockpositionen und feste Texte. Gespeichert werden
+/// Layout auf Basis der Druckvorlage „Minimal": Blockpositionen und feste Texte. Gespeichert werden
 /// nur Abweichungen vom Standard (<see cref="BillingLayoutItem"/>-Zeilen), alles andere
 /// kommt aus den Defaults hier.
 ///
@@ -105,8 +103,7 @@ public sealed class MinimalLayout
     /// <summary>Gespeicherte Abweichungen über die Defaults legen.</summary>
     public static MinimalLayout From(IEnumerable<BillingLayoutItem> items)
     {
-        var byKey = items.Where(i => i.Template == DocumentTemplate.Minimal)
-            .GroupBy(i => i.Key).ToDictionary(g => g.Key, g => g.First());
+        var byKey = items.GroupBy(i => i.Key).ToDictionary(g => g.Key, g => g.First());
         return new MinimalLayout(
             DefaultBlocks.Select(d => byKey.TryGetValue(d.Key, out var i)
                 ? d with
@@ -155,7 +152,7 @@ public sealed class MinimalLayout
                 continue;
             items.Add(new BillingLayoutItem
             {
-                Template = DocumentTemplate.Minimal, Key = d.Key, Label = d.Label, Group = "Blöcke",
+                Key = d.Key, Label = d.Label, Group = "Blöcke",
                 Top = b.Top, Left = b.Left, Width = width, FontSize = fontSize, IsVisible = isVisible, SortOrder = ++sort
             });
         }
@@ -170,7 +167,7 @@ public sealed class MinimalLayout
             if (value.Length == 0 || value == d.Value) continue;
             items.Add(new BillingLayoutItem
             {
-                Template = DocumentTemplate.Minimal, Key = TextKeyPrefix + d.Key, Label = d.Label, Group = "Texte",
+                Key = TextKeyPrefix + d.Key, Label = d.Label, Group = "Texte",
                 Text = value, SortOrder = ++sort
             });
         }

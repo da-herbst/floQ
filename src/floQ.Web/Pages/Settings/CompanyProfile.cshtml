@@ -56,17 +56,11 @@
 
     <aside>
         <div class="sb-heading">Beleg-Layout</div>
-        <div class="field select-wrap" style="margin-top:20px"><label>Druckbild</label>
-            <select id="fDocumentTemplate">
-                <option value="0">Standard</option>
-                <option value="1">Minimal</option>
-            </select>
-        </div>
-        <div class="aside-note" id="templateNote" style="padding-top:12px"></div>
-        <div style="padding:14px 0 40px"><a class="aside-link" href="/Settings/DocumentLayout">Layout und Logo bearbeiten</a> →</div>
+        <div class="meta-row" style="padding-top:16px"><span>Standard</span><span id="defaultLayoutName">–</span></div>
+        <div style="padding:14px 0 40px"><a class="aside-link" href="/Settings/DocumentLayouts">Layouts und Logo verwalten</a> →</div>
 
         <div class="sb-heading">Briefpapier</div>
-        <div class="aside-note" style="padding:16px 0">Ein Vektor-PDF als Hintergrund jeder Beleg-Seite. Das Druckbild funktioniert auch ohne.</div>
+        <div class="aside-note" style="padding:16px 0">Ein Vektor-PDF als Hintergrund jeder Beleg-Seite. Gedruckt wird es nur mit dem Layout „Klassisch“.</div>
         <div class="meta-row" style="padding:4px 0 16px"><span>Status</span><span class="meta-value" id="letterheadStatus">–</span></div>
         <input type="file" id="letterheadFile" accept="application/pdf" hidden />
         <button class="btn btn-secondary btn-block" type="button" id="btnUploadLetterhead">PDF hochladen</button>

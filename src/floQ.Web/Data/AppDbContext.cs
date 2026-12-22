@@ -56,6 +56,7 @@ public class AppDbContext(
     public DbSet<DocumentNumberConfig> DocumentNumberConfigs => Set<DocumentNumberConfig>();
     public DbSet<BillingText> BillingTexts => Set<BillingText>();
     public DbSet<ReminderLevelConfig> ReminderLevelConfigs => Set<ReminderLevelConfig>();
+    public DbSet<DocumentLayout> DocumentLayouts => Set<DocumentLayout>();
     public DbSet<BillingLayoutItem> BillingLayoutItems => Set<BillingLayoutItem>();
     public DbSet<DocumentDistribution> DocumentDistributions => Set<DocumentDistribution>();
 
@@ -120,7 +121,7 @@ public class AppDbContext(
             b.Property(c => c.VatId).HasMaxLength(32);
             b.Property(c => c.Iban).HasMaxLength(34);
             b.Property(c => c.Bic).HasMaxLength(11);
-            b.Ignore(c => c.EffectiveLetterheadPdfPath);
+            b.HasOne(c => c.DefaultLayout).WithMany().HasForeignKey(c => c.DefaultLayoutId).OnDelete(DeleteBehavior.Restrict);
         });
 
         // ---- Beleg-Domäne ----
@@ -143,6 +144,7 @@ public class AppDbContext(
             b.Property(d => d.RecipientUid).HasMaxLength(32);
 
             b.HasOne(d => d.Customer).WithMany().HasForeignKey(d => d.CustomerId).OnDelete(DeleteBehavior.SetNull);
+            b.HasOne(d => d.Layout).WithMany().HasForeignKey(d => d.LayoutId).OnDelete(DeleteBehavior.SetNull);
             b.HasMany(d => d.Entries).WithOne(e => e.Document).HasForeignKey(e => e.DocumentId).OnDelete(DeleteBehavior.Cascade);
 
             // Nummern-Eindeutigkeit pro Tenant (leere Draft-Nummern ausgenommen).
@@ -279,6 +281,14 @@ public class AppDbContext(
             b.HasIndex(c => new { c.TenantId, c.Level }).IsUnique();
         });
 
+        modelBuilder.Entity<DocumentLayout>(b =>
+        {
+            b.HasKey(l => l.Id);
+            b.Property(l => l.Name).HasMaxLength(DocumentLayout.MaxNameLength);
+            b.HasMany(l => l.Items).WithOne(i => i.Layout).HasForeignKey(i => i.LayoutId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(l => new { l.TenantId, l.Name }).IsUnique();
+        });
+
         modelBuilder.Entity<BillingLayoutItem>(b =>
         {
             b.HasKey(li => li.Id);
@@ -286,7 +296,7 @@ public class AppDbContext(
             b.Property(li => li.Label).HasMaxLength(128);
             b.Property(li => li.Group).HasMaxLength(64);
             b.Property(li => li.Text).HasMaxLength(MinimalLayout.MaxTextLength);
-            b.HasIndex(li => new { li.TenantId, li.Template, li.Key, li.DocumentType }).IsUnique();
+            b.HasIndex(li => new { li.LayoutId, li.Key, li.DocumentType }).IsUnique();
         });
 
         modelBuilder.Entity<DocumentDistribution>(b =>

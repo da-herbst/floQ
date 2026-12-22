@@ -38,6 +38,7 @@ public sealed partial class DocumentEngine
         }
 
         doc.Status = DocumentStatus.Created;
+        doc.LayoutId ??= (await _db.EffectiveLayoutAsync(null, ct)).Id;
 
         // Storno: Original-Rechnung auf Cancelled setzen (gegenstandslos).
         if (doc is CancellationInvoice ci)
@@ -80,7 +81,8 @@ public sealed partial class DocumentEngine
 
         // §11 UStG: ohne Name und Anschrift des Ausstellers ist der Beleg ungültig.
         var profile = await _db.CompanyProfiles.AsNoTracking().FirstOrDefaultAsync(ct);
-        var missingSender = profile?.GetMissingSenderFields() ?? ["Firmenprofil"];
+        var layout = await _db.EffectiveLayoutAsync(doc.LayoutId, ct);
+        var missingSender = profile?.GetMissingSenderFields(layout.Template) ?? ["Firmenprofil"];
         if (missingSender.Count > 0)
             errors.Add($"Absender unvollständig, bitte im Firmenprofil ergänzen ({string.Join(", ", missingSender)})");
 
@@ -177,7 +179,8 @@ public sealed partial class DocumentEngine
         // Briefpapier: tenant-relativer Pfad aus dem CompanyProfile.
         string? letterheadFullPath = null;
         var profile = await _db.CompanyProfiles.AsNoTracking().FirstOrDefaultAsync(ct);
-        var letterheadRelPath = profile?.EffectiveLetterheadPdfPath;
+        var layout = await _db.EffectiveLayoutAsync(doc.LayoutId, ct);
+        var letterheadRelPath = profile?.GetLetterheadPdfPath(layout.Template);
         if (!string.IsNullOrWhiteSpace(letterheadRelPath) && _storage.Exists(tenantId, letterheadRelPath))
             letterheadFullPath = _storage.Resolve(tenantId, letterheadRelPath);
 

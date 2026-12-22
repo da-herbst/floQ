@@ -71,14 +71,14 @@ public class BillingDocumentModel(AppDbContext db, ITenantContext tenantContext,
 
     private async Task LoadMinimalLayoutAsync()
     {
-        Minimal = MinimalLayout.From(await db.BillingLayoutItems.AsNoTracking()
-            .Where(i => i.Template == DocumentTemplate.Minimal).ToListAsync());
+        Minimal = MinimalLayout.From(Layout.Items);
         LogoDataUri = await logos.GetDataUriAsync(OwnCompany);
     }
 
     /// <summary>Lädt den Beleg für den Layout-Editor: den gewünschten, sonst den zuletzt
-    /// angelegten. Nur wer noch keinen Beleg hat, sieht ein neutrales Beispiel.</summary>
-    public async Task LoadForEditorAsync(int? documentId)
+    /// angelegten. Nur wer noch keinen Beleg hat, sieht ein neutrales Beispiel.
+    /// Gedruckt wird mit dem Layout, das gerade bearbeitet wird.</summary>
+    public async Task LoadForEditorAsync(int? documentId, DocumentLayout layout)
     {
         IsEditor = true;
         var id = await db.Documents.Where(d => d.Id == documentId).Select(d => (int?)d.Id).FirstOrDefaultAsync()
@@ -93,6 +93,7 @@ public class BillingDocumentModel(AppDbContext db, ITenantContext tenantContext,
             OwnCompany = await db.CompanyProfiles.AsNoTracking().FirstOrDefaultAsync();
             await LoadExampleAsync();
         }
+        Layout = layout;
         await LoadMinimalLayoutAsync();
 
         if (OwnCompany is { } own)
@@ -137,8 +138,9 @@ public class BillingDocumentModel(AppDbContext db, ITenantContext tenantContext,
 
     // Absender (White-Label: Brand des floQ-Kunden)
     public CompanyProfile? OwnCompany { get; set; }
-    /// <summary>Vom Tenant gewähltes Beleg-Layout.</summary>
-    public DocumentTemplate Template => OwnCompany?.DocumentTemplate ?? DocumentTemplate.Classic;
+    /// <summary>Layout dieses Belegs: am Beleg gewählt, sonst Standard des Tenants.</summary>
+    public DocumentLayout Layout { get; private set; } = new();
+    public DocumentTemplate Template => Layout.Template;
 
     // Merkmale
     public string? ServicePeriodDisplay { get; set; }
@@ -332,11 +334,11 @@ public class BillingDocumentModel(AppDbContext db, ITenantContext tenantContext,
         // Layout-Items des Tenants; ohne persistierte Rows greifen die
         // Code-Defaults (in-memory, read-only — Settings-Editor persistiert später).
         var docTypeForLayout = DocType(doc);
-        LayoutItems = await db.BillingLayoutItems.AsNoTracking()
-            .Where(i => i.Template == DocumentTemplate.Classic
-                && (i.DocumentType == null || i.DocumentType == docTypeForLayout))
+        Layout = await db.EffectiveLayoutAsync(doc.LayoutId);
+        LayoutItems = Layout.Items
+            .Where(i => i.DocumentType == null || i.DocumentType == docTypeForLayout)
             .OrderBy(i => i.SortOrder)
-            .ToListAsync();
+            .ToList();
         if (LayoutItems.Count == 0)
             LayoutItems = BillingLayoutItem.CreateDefaults(tenantContext.TenantId);
 

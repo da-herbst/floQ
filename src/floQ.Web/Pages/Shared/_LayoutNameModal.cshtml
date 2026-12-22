@@ -1,0 +1,17 @@
+@* Layout benennen — Übersicht (neu, umbenennen) und Editor (als neues speichern), js/layout-name-modal.js. *@
+<div class="modal-scrim" id="layoutNameModal" hidden>
+    <form class="modal narrow" id="layoutNameForm">
+        <div class="modal-header">
+            <div class="modal-eyebrow" id="layoutNameEyebrow"></div>
+            <div class="modal-title sm" id="layoutNameTitle"></div>
+        </div>
+        <div class="modal-body">
+            <div class="field"><label for="layoutName">Name</label><input id="layoutName" maxlength="60" autocomplete="off" /></div>
+            <div class="field select-wrap" id="layoutSourceField" style="margin-top:24px"><label for="layoutSource">Ausgehend von</label><select id="layoutSource"></select></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-text" type="button" id="btnLayoutNameCancel">Abbrechen</button>
+            <button class="btn btn-primary" type="submit" id="btnLayoutNameSave">Speichern</button>
+        </div>
+    </form>
+</div>
