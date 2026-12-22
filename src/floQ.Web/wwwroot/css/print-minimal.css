@@ -64,9 +64,13 @@
 .min-items tbody { break-inside: avoid; }
 .min-items .details td { padding-top: 0.8mm; font-size: 0.85em; font-weight: 300; white-space: pre-line; overflow-wrap: anywhere; }
 .min-items .sub td { padding-top: 0.8mm; font-size: 0.85em; font-weight: 300; }
+/* Zwischensumme: Abschluss der Tabelle, Linie wie unter dem Kopf. */
+.min-items .subtotal { break-before: avoid; }
+.min-items .subtotal::before { content: ''; display: table-row; height: 3.4mm; }
+.min-items .subtotal td { padding-top: 2.4mm; border-top: 0.3mm solid var(--min-ink); }
 
 .min-totals { margin: 13mm 0 0 auto; width: 66mm; break-inside: avoid; }
-.min-totals.is-short { width: 54mm; }
+.min-totals.is-short { width: 44mm; }
 .min-totals div { display: flex; justify-content: space-between; padding: 0.7mm 0; font-variant-numeric: tabular-nums; }
 .min-totals .total { font-weight: 700; font-size: 1.1em; padding-top: 1.6mm; }
 

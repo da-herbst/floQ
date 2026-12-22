@@ -110,13 +110,16 @@
                                 }
                             </tbody>
                         }
-                    </table>
-                    <div class="min-totals @(Model.IsSmallBusiness && !Model.HasReductions ? "is-short" : "")">
-                        @* Ohne Rabatt ist bei USt-Belegen „Netto" die Zwischensumme. *@
+                        @* Zwischensumme schließt die Tabelle ab. Ohne Rabatt ist sie bei USt-Belegen gleich „Netto" und entfällt. *@
                         @if (Model.HasReductions || Model.IsSmallBusiness)
                         {
-                            <div>@T("Subtotal")<span>@Model.Subtotal.ToString("N2") €</span></div>
+                            <tbody class="subtotal"><tr>
+                                <td colspan="@(showLineTotal ? 3 : 2)">@T("Subtotal")</td>
+                                <td class="r">@Model.Subtotal.ToString("N2") €</td>
+                            </tr></tbody>
                         }
+                    </table>
+                    <div class="min-totals @(Model.IsSmallBusiness && !Model.HasReductions ? "is-short" : "")">
                         @if (Model.HasReductions)
                         {
                             <div><span>abzgl. Rabatt</span><span>@Model.ReductionTotal.ToString("N2") €</span></div>
