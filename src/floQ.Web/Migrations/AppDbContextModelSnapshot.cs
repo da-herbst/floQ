@@ -432,10 +432,15 @@ namespace floQ.Web.Migrations
                     b.Property<int>("DocumentType")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Prefix")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
                     b.Property<string>("Separator")
                         .IsRequired()
-                        .HasMaxLength(5)
-                        .HasColumnType("character varying(5)");
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
 
                     b.Property<int>("SequencePadding")
                         .HasColumnType("integer");
@@ -443,10 +448,10 @@ namespace floQ.Web.Migrations
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 
-                    b.Property<int>("TypeCode")
+                    b.Property<int>("Year")
                         .HasColumnType("integer");
 
-                    b.Property<int>("Year")
+                    b.Property<int>("YearDigits")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");

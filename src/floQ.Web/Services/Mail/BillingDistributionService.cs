@@ -49,7 +49,7 @@ public class BillingDistributionService(
             PdfRenderOptions.Portrait(letterheadFullPath));
 
         var typeName = GetTypeName(doc);
-        var fileName = $"{GetTypePrefix(doc)}_{doc.Number}";
+        var fileName = $"{GetTypePrefix(doc)}_{DocumentNumberConfig.ToFileName(doc.Number)}";
         var relativePath = $"billing/dist/{fileName}_{DateTime.UtcNow:yyyyMMddHHmmss}.pdf";
         await storage.SaveAsync(tenantId, relativePath, pdfBytes, ct);
 

@@ -147,7 +147,7 @@ Zweispaltig: Liste links, Filter-Aside rechts (320px).
 Zweispaltig: Inhalt links (Tabs), Aktions-Aside rechts.
 
 **Page-Head**: Belegtyp als Titel (z.B. „Rechnung") + Nummer;
-Sub-Zeile: bei Entwurf „Entwurf — Nummer beim Abschluss: 2026-11-0007"
+Sub-Zeile: bei Entwurf „Entwurf — Nummer beim Abschluss: 2026-0007"
 (Vorschau der nächsten Nummer!), sonst „Rechnung vom TT.MM.JJJJ".
 Rechts „Zur Liste".
 
@@ -195,7 +195,7 @@ Positionen) · Details · Vorschau.
 
 **Modals**:
 - „Originalrechnung wählen" (Einstieg Gutschrift/Storno/Mahnung):
-  Liste klickbarer Einträge „RE 2026-11-0001 – 02.07.2026 – 405,00 €".
+  Liste klickbarer Einträge „RE 2026-0001 – 02.07.2026 – 405,00 €".
   Leer: „Keine abgeschlossene Rechnung vorhanden."
 - „Weiterverarbeiten zu …": Erklärungssatz + 5 Zieltyp-Buttons.
 - „Beleg versenden": Empfänger-E-Mail* (vorbefüllt aus Beleg),
@@ -244,7 +244,7 @@ sieht nur deinen Absender." Rechts oben „Test-Mail senden" + „Speichern".
 Publikum: der RECHNUNGSEMPFÄNGER (klickt den Link aus der Mail).
 **Kein floQ-Branding.** Neutral-elegant, vertrauenswürdig.
 - Gültig: schlanker Header — links Firmenname des Ausstellers (fett)
-  + darunter „Rechnung 2026-11-0001"; rechts Pill-Button
+  + darunter „Rechnung 2026-0001"; rechts Pill-Button
   „PDF herunterladen". Content: PDF-iframe (max 900px, volle Höhe).
   Footer: „Firmenname · office@…" (dezent).
 - Ungültiger Token: zentrierte Karte „Dokument nicht gefunden" +

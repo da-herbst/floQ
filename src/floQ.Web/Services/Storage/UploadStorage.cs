@@ -3,7 +3,7 @@ namespace floQ.Web.Services.Storage;
 /// <summary>
 /// Tenant-getrenntes Datei-Ablage-Root (Beleg-PDFs, Logo, Briefpapier).
 /// Struktur: <c>{BasePath}/{tenantId}/…</c> — alle persistierten Pfade in der
-/// DB sind RELATIV zum Tenant-Root (z.B. "billing/2026-07/RE_2026-11-0001.pdf"),
+/// DB sind RELATIV zum Tenant-Root (z.B. "billing/2026-07/RE_2026-0001.pdf"),
 /// damit BasePath je Umgebung frei wandern kann.
 ///
 /// BasePath aus Config <c>Uploads:BasePath</c> (Production: /data/uploads,

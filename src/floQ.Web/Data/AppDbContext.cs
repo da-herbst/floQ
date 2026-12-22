@@ -245,7 +245,9 @@ public class AppDbContext(
         modelBuilder.Entity<DocumentNumberConfig>(b =>
         {
             b.HasKey(c => c.Id);
-            b.Property(c => c.Separator).HasMaxLength(5);
+            b.Property(c => c.Prefix).HasMaxLength(DocumentNumberConfig.MaxPrefixLength);
+            b.Property(c => c.Separator).HasMaxLength(DocumentNumberConfig.MaxSeparatorLength);
+            b.Ignore(c => c.Stem);
             // Ein Zähler pro (Tenant, Typ, Jahr) — Ziel des FOR-UPDATE-Locks.
             b.HasIndex(c => new { c.TenantId, c.DocumentType, c.Year }).IsUnique();
         });

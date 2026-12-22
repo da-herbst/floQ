@@ -209,7 +209,7 @@ public sealed partial class DocumentEngine
             DocumentType.CancellationInvoice => "SR",
             _ => "MA"
         };
-        var name = string.IsNullOrWhiteSpace(doc.Number) ? $"Entwurf-{doc.Id}" : doc.Number;
+        var name = string.IsNullOrWhiteSpace(doc.Number) ? $"Entwurf-{doc.Id}" : DocumentNumberConfig.ToFileName(doc.Number);
         return $"{prefix}_{name}.pdf";
     }
 

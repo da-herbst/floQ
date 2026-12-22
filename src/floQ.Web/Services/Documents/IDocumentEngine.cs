@@ -202,6 +202,10 @@ public sealed record ReminderLevelDefaults(decimal Fee, decimal? InterestRate, s
 
 public sealed record NumberResult(bool Success, string? Number, string? Error);
 
+/// <summary>Einstellung eines Nummernkreises (laufendes Jahr).</summary>
+public sealed record NumberConfigInput(
+    DocumentType DocumentType, string? Prefix, int YearDigits, string? Separator, int SequencePadding, int NextSequence);
+
 public sealed record PaymentRow(
     int Id, DateTime PaidDateVienna, decimal Amount, PaymentMethod Method,
     string MethodLabel, string? Reference, string? Note);
@@ -236,6 +240,12 @@ public interface IDocumentEngine
     Task<List<OpenInvoiceDto>> GetOpenInvoicesAsync(int customerId, CancellationToken ct = default);
     Task<ReminderLevelDefaults?> GetReminderDefaultsAsync(int level, CancellationToken ct = default);
     Task<NumberResult> PeekNextNumberAsync(DocumentType type, CancellationToken ct = default);
+
+    /// <summary>Nummernkreise aller Belege für das laufende Jahr.</summary>
+    Task<IReadOnlyList<DocumentNumberConfig>> GetNumberConfigsAsync(CancellationToken ct = default);
+
+    /// <summary>Nummernkreise speichern; liefert Fehlermeldungen, leer = gespeichert.</summary>
+    Task<IReadOnlyList<string>> SaveNumberConfigsAsync(IReadOnlyCollection<NumberConfigInput> inputs, CancellationToken ct = default);
     Task<List<PaymentRow>> GetPaymentsAsync(int invoiceId, CancellationToken ct = default);
 
     /// <summary>Read-only-Query-Wurzel (no-tracking) — deklarierter Lesepfad

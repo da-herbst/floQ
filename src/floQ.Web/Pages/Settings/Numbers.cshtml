@@ -1,0 +1,30 @@
+@page
+@model floQ.Web.Pages.Settings.NumbersModel
+@{
+    Layout = "_LayoutApp";
+    ViewData["Title"] = "Belegnummern";
+    ViewData["NavActive"] = "settings";
+}
+
+<div class="page-head">
+    <div>
+        <div class="page-title">Belegnummern</div>
+        <div class="page-sub">So werden deine Belege nummeriert. Vergeben wird die Nummer erst beim Abschließen.</div>
+    </div>
+    <button class="btn btn-primary" type="button" id="btnSaveNumbers">Speichern</button>
+</div>
+
+<div class="two-col">
+    <div id="numberList"></div>
+    <aside>
+        <div class="sb-heading">Gut zu wissen</div>
+        <div class="aside-note" style="padding-top:16px">Hast du schon anderswo Rechnungen geschrieben, trag bei „Nächste Nummer“ die folgende ein. Dann geht es lückenlos weiter.</div>
+        <div class="aside-note" style="padding-top:12px">Mit Jahr beginnt die Zählung jedes Jahr wieder bei 1. Ohne Jahr läuft sie weiter.</div>
+        <div class="aside-note" style="padding-top:12px">Bereits vergebene Nummern bleiben, wie sie sind.</div>
+    </aside>
+</div>
+
+@section Scripts {
+    <script src="~/js/api.js" asp-append-version="true"></script>
+    <script src="~/js/numbers.js" asp-append-version="true"></script>
+}

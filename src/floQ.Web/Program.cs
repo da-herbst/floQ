@@ -202,6 +202,7 @@ app.MapAccountSubscriptionEndpoints();
 app.MapBillingApi();
 app.MapCompanyProfileApi();
 app.MapDocumentLayoutApi();
+app.MapNumberConfigApi();
 app.MapCustomerApi();
 app.MapDistributionApi();
 

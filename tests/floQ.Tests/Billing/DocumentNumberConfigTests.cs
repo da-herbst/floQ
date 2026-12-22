@@ -2,54 +2,64 @@ using floQ.Domain.Billing;
 
 namespace floQ.Tests.Billing;
 
-/// <summary>Kanonisches Nummern-Format YYYY{Sep}CC{Sep}NNNN — Single Source
-/// of Truth für alle vergebenen Belegnummern (Zug UND Vorschau).</summary>
+/// <summary>Kanonisches Nummern-Format — Single Source of Truth für alle
+/// vergebenen Belegnummern (Zug UND Vorschau).</summary>
 public class DocumentNumberConfigTests
 {
-    [Fact]
-    public void Format_Standard_JahrTypCodeSequenz()
+    [Theory]
+    [InlineData("", 4, "-", 4, 42, "2026-0042")]
+    [InlineData("", 4, "", 4, 1, "20260001")]
+    [InlineData("RE-", 2, "/", 3, 7, "RE-26/007")]
+    [InlineData("RE-", 0, "-", 1, 15, "RE-15")]
+    [InlineData("", 4, "-", 2, 123, "2026-123")]
+    [InlineData("", 4, "-", 0, 1, "2026-0001")]
+    [InlineData("", 4, "-11-", 4, 3, "2026-11-0003")] // Bestand vor der Einstellbarkeit
+    public void Format(string prefix, int yearDigits, string separator, int padding, int sequence, string expected)
     {
-        var config = new DocumentNumberConfig { Year = 2026, TypeCode = 11 };
-        Assert.Equal("2026-11-0042", config.Format(42));
-    }
-
-    [Fact]
-    public void Format_OhneTrenner()
-    {
-        var config = new DocumentNumberConfig { Year = 2026, TypeCode = 10, Separator = "" };
-        Assert.Equal("2026100001", config.Format(1));
-    }
-
-    [Fact]
-    public void Format_EigenesPadding()
-    {
-        var config = new DocumentNumberConfig { Year = 2026, TypeCode = 14, SequencePadding = 6 };
-        Assert.Equal("2026-14-000007", config.Format(7));
-    }
-
-    [Fact]
-    public void Format_UngueltigesPadding_FaelltAufVierZurueck()
-    {
-        var config = new DocumentNumberConfig { Year = 2026, TypeCode = 12, SequencePadding = 0 };
-        Assert.Equal("2026-12-0001", config.Format(1));
-    }
-
-    [Fact]
-    public void Format_SequenzLaengerAlsPadding_WirdNichtGekappt()
-    {
-        var config = new DocumentNumberConfig { Year = 2026, TypeCode = 11, SequencePadding = 2 };
-        Assert.Equal("2026-11-123", config.Format(123));
+        var config = new DocumentNumberConfig
+        {
+            Year = 2026, Prefix = prefix, YearDigits = yearDigits, Separator = separator, SequencePadding = padding
+        };
+        Assert.Equal(expected, config.Format(sequence));
+        Assert.Equal(sequence, config.ParseSequence(expected));
     }
 
     [Theory]
-    [InlineData(DocumentType.Quote, 10)]
-    [InlineData(DocumentType.Invoice, 11)]
-    [InlineData(DocumentType.CreditNote, 12)]
-    [InlineData(DocumentType.CancellationInvoice, 13)]
-    [InlineData(DocumentType.PaymentReminder, 14)]
-    public void DefaultTypeCode_JeBelegtyp(DocumentType type, int expected)
+    [InlineData("2026-11-0001")]
+    [InlineData("2027-0001")]
+    [InlineData("2026-")]
+    [InlineData("AN-2026-0001")]
+    public void Fremdes_Format_wird_nicht_gelesen(string number)
+        => Assert.Null(DocumentNumberConfig.CreateDefault(DocumentType.Invoice, 2026).ParseSequence(number));
+
+    [Fact]
+    public void Standard_vergibt_keine_Nummer_doppelt()
     {
-        Assert.Equal(expected, DocumentNumberConfig.DefaultTypeCode(type));
+        var configs = Enum.GetValues<DocumentType>().Select(t => DocumentNumberConfig.CreateDefault(t, 2026)).ToList();
+        Assert.All(configs, c => Assert.Empty(c.Validate()));
+        Assert.Equal(configs.Count, configs.Select(c => c.Format(1)).Distinct().Count());
+        Assert.Equal("2026-0001", configs.Single(c => c.DocumentType == DocumentType.Invoice).Format(1));
+    }
+
+    [Fact]
+    public void Jahreswechsel_behaelt_Format_und_zaehlt_nur_ohne_Jahr_weiter()
+    {
+        var config = new DocumentNumberConfig { Year = 2026, Prefix = "R", SequencePadding = 3, CurrentCounter = 17 };
+        Assert.Equal("R2027-001", Next(config.ForYear(2027)));
+        config.YearDigits = 0;
+        Assert.Equal("R018", Next(config.ForYear(2027)));
+
+        static string Next(DocumentNumberConfig c) => c.Format(c.CurrentCounter + 1);
+    }
+
+    [Fact]
+    public void Ungueltige_Eingaben_werden_abgelehnt()
+    {
+        var config = new DocumentNumberConfig
+        {
+            Year = 2026, Prefix = "<b>", Separator = "           ", YearDigits = 3, SequencePadding = 9, CurrentCounter = -1
+        };
+        Assert.Equal(5, config.Validate().Count);
     }
 }
 

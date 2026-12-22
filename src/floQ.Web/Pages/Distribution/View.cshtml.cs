@@ -104,7 +104,7 @@ public class ViewModel(AppDbContext db, ITenantContext tenantContext, UploadStor
         await db.SaveChangesAsync();
 
         var doc = await db.Documents.AsNoTracking().FirstAsync(d => d.Id == dist.DocumentId);
-        var fileName = $"{BillingDistributionService.GetTypeName(doc)}_{doc.Number}.pdf";
+        var fileName = $"{BillingDistributionService.GetTypeName(doc)}_{floQ.Domain.Billing.DocumentNumberConfig.ToFileName(doc.Number)}.pdf";
         return PhysicalFile(fullPath, "application/pdf", fileName);
     }
 

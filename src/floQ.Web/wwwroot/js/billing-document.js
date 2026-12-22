@@ -342,7 +342,8 @@
             else $('btnSaveAsCustomer').hidden = true;
             try {
                 const peek = await floqApi.get(`/api/v1/documents/peek-number/${detail.type}`);
-                $('docSub').textContent = `Entwurf — Nummer beim Abschluss: ${peek.number}`;
+                hFill($('docSub'), [document.createTextNode(`Entwurf — Nummer beim Abschluss: ${peek.number} `),
+                    h('a', { class: 'btn-text', href: '/Settings/Numbers' }, 'ändern')]);
             } catch { $('docSub').textContent = 'Entwurf'; }
         } else {
             $('docSub').textContent = `${detail.typeName} vom ${floqFmt.date(detail.dateVienna)}`;

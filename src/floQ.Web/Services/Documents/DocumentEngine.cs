@@ -14,7 +14,8 @@ namespace floQ.Web.Services.Documents;
 /// (eine TPH-Tabelle, eine Entry-Tabelle, Freitext-Positionen, tenant-scoped).
 ///
 /// Aufgeteilt als partial class (batOS-Gliederung):
-///   DocumentEngine.cs           → DI, Typ-Helfer, Nummernkreis, Anlegen
+///   DocumentEngine.cs           → DI, Typ-Helfer, Anlegen
+///   DocumentEngine.Numbers.cs   → Nummernkreise (Vorschau, Zug, Einstellungen)
 ///   DocumentEngine.Edit.cs      → SaveDraft, Validierung, GetDraft, Discard, Delete
 ///   DocumentEngine.Lifecycle.cs → Finalize, Unlock, Zahlungen
 ///   DocumentEngine.Read.cs      → Liste, Detail, EditorContext, offene Rechnungen
@@ -65,82 +66,6 @@ public sealed partial class DocumentEngine(
         },
         _ => "Beleg"
     };
-
-    // ══════════════════════════════════════════════════════════════════
-    // Nummernkreis
-    // ══════════════════════════════════════════════════════════════════
-
-    public async Task<NumberResult> PeekNextNumberAsync(DocumentType type, CancellationToken ct = default)
-    {
-        var year = ViennaTime.Today.Year;
-        var config = await _db.DocumentNumberConfigs
-            .AsNoTracking()
-            .FirstOrDefaultAsync(c => c.DocumentType == type && c.Year == year, ct);
-
-        // Kein Zähler fürs laufende Jahr → Finalize legt ihn automatisch mit
-        // Defaults an; die Vorschau zeigt genau diese erste Nummer.
-        config ??= new DocumentNumberConfig
-        {
-            DocumentType = type,
-            TypeCode = DocumentNumberConfig.DefaultTypeCode(type),
-            Year = year
-        };
-
-        return new NumberResult(true, config.Format(config.CurrentCounter + 1), null);
-    }
-
-    /// <summary>Belegnummer ziehen, auf den Beleg schreiben und persistieren —
-    /// concurrency-sicher über einen Postgres-Rowlock (SELECT … FOR UPDATE) auf die
-    /// Counter-Zeile. Zeitgleiche Abschlüsse werden serialisiert; keine Nummer wird
-    /// doppelt vergeben. floQ-Erweiterungen gegenüber batOS: TenantId steht im
-    /// Lock-Prädikat (Raw-SQL läuft am Global Query Filter vorbei) und ein fehlender
-    /// Jahres-Zähler wird automatisch mit Default-TypeCode angelegt statt zu fehlen.</summary>
-    private async Task<DocumentResult> DrawAndAssignNumberAsync(Document doc, CancellationToken ct)
-    {
-        var type = GetDocumentType(doc);
-        var year = ViennaTime.Today.Year;
-        var tenantId = _tenantContext.TenantId;
-
-        await using var tx = await _db.Database.BeginTransactionAsync(ct);
-
-        var config = await LockNumberConfigAsync(tenantId, type, year, ct);
-        if (config is null)
-        {
-            // Auto-Anlage des Jahres-Zählers. ON CONFLICT DO NOTHING deckt den
-            // Race zweier zeitgleicher Erst-Abschlüsse ab — danach existiert die
-            // Zeile sicher und der zweite Lock-Versuch trifft.
-            var defaults = new DocumentNumberConfig();
-            await _db.Database.ExecuteSqlAsync($"""
-                INSERT INTO "DocumentNumberConfigs"
-                    ("TenantId", "DocumentType", "TypeCode", "Year", "CurrentCounter", "Separator", "SequencePadding")
-                VALUES ({tenantId}, {(int)type}, {DocumentNumberConfig.DefaultTypeCode(type)}, {year}, 0, {defaults.Separator}, {defaults.SequencePadding})
-                ON CONFLICT ("TenantId", "DocumentType", "Year") DO NOTHING
-                """, ct);
-
-            config = await LockNumberConfigAsync(tenantId, type, year, ct);
-            if (config is null)
-                return DocumentResult.Fail($"Nummernkreis für {GetTypeName(doc)} {year} konnte nicht angelegt werden.");
-        }
-
-        config.CurrentCounter++;
-        doc.Number = config.Format(config.CurrentCounter);
-
-        await _db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return DocumentResult.Ok(doc.Id);
-    }
-
-    /// <summary>Counter-Zeile exklusiv sperren — hält den Lock bis Commit und
-    /// serialisiert parallele Nummernzüge desselben (Tenant, Typ, Jahr).</summary>
-    private Task<DocumentNumberConfig?> LockNumberConfigAsync(
-        Guid tenantId, DocumentType type, int year, CancellationToken ct)
-        => _db.DocumentNumberConfigs
-            .FromSql($"""
-                SELECT * FROM "DocumentNumberConfigs"
-                WHERE "TenantId" = {tenantId} AND "DocumentType" = {(int)type} AND "Year" = {year}
-                FOR UPDATE
-                """)
-            .FirstOrDefaultAsync(ct);
 
     // ══════════════════════════════════════════════════════════════════
     // Anlegen
