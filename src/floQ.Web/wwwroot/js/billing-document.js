@@ -25,6 +25,8 @@
 
     // ── Tabs ────────────────────────────────────────────────────────────
     document.querySelectorAll('[data-tab]').forEach(tab => tab.addEventListener('click', async () => {
+        // Klick während des Ladens: erst fertig laden, sonst fehlt der Entwurf beim Speichern.
+        await ready;
         if (tab.dataset.tab === 'vorschau' && isDraft()) {
             // Vorschau zeigt den gespeicherten Stand — vorher speichern.
             const ok = await save(true);
@@ -472,6 +474,7 @@
     }
 
     async function save(silent = false) {
+        await ready;
         try {
             await floqApi.put(`/api/v1/documents/${docId}/draft`, buildDraftPayload());
             if (!silent) floqToast('Gespeichert.');
@@ -669,7 +672,7 @@
         $('pickInvoiceModal').hidden = false;
     }
 
-    (async () => {
+    const ready = (async () => {
         try {
             if (newType) {
                 $('docTypeName').textContent = TYPE_LABEL[newType] || 'Beleg';
