@@ -57,7 +57,7 @@
                 <button class="btn-text" type="button" id="btnAddEntry">+ Position</button>
             </div>
             <div class="entries-wrap">
-                <table class="entries-table">
+                <table class="entries-table" id="entriesTable">
                     <colgroup>
                         <col class="c-desc" /><col class="c-qty" /><col class="c-unit" /><col class="c-price" /><col class="c-vat" /><col class="c-net" /><col class="c-act" />
                     </colgroup>
@@ -67,8 +67,8 @@
                             <th>Menge</th>
                             <th class="l">Einheit</th>
                             <th>Einzelpreis</th>
-                            <th>USt</th>
-                            <th>Netto</th>
+                            <th class="vat">USt</th>
+                            <th id="entriesNetHead">Netto</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -143,7 +143,7 @@
         <div class="meta-list">
             <div id="asideStatus"></div>
             <div class="meta-row"><span>Nummer</span><span class="meta-value" id="asideNumber">–</span></div>
-            <div class="meta-row"><span>Brutto</span><span class="meta-value" id="asideGross">–</span></div>
+            <div class="meta-row"><span id="asideGrossLabel">Brutto</span><span class="meta-value" id="asideGross">–</span></div>
         </div>
 
         <div class="sb-heading" style="margin-top:24px">Aktionen</div>

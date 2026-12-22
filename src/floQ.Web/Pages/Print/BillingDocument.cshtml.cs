@@ -83,6 +83,8 @@ public class BillingDocumentModel(AppDbContext db, ITenantContext tenantContext)
     /// <summary>Summe ALLER Minderungen des Belegs (negativ) — eine Zeile „abzgl. Rabatt".</summary>
     public decimal ReductionTotal => Money.Round(Entries.Where(e => e.IsReduction).Sum(e => e.Net));
     public bool HasReductions => Entries.Any(e => e.IsReduction);
+    /// <summary>Kleinunternehmer-Beleg: USt ist inaktiv, gedruckt wird nur der Gesamtbetrag.</summary>
+    public bool IsSmallBusiness => Document.ReverseChargeMode == ReverseChargeMode.SmallBusiness;
     public decimal TotalNet => DocumentTotals.Net(Lines);
     public IReadOnlyList<DocumentTotals.VatGroup> VatGroups => DocumentTotals.VatGroups(Lines, Document.ReverseChargeMode);
     public decimal TotalGross => DocumentTotals.Gross(Lines, Document.ReverseChargeMode);

@@ -472,6 +472,9 @@ a.kpi:hover .kpi-value { color: #000; }
 .entries-table col.c-vat   { width: 60px; }
 .entries-table col.c-net   { width: 110px; }
 .entries-table col.c-act   { width: 60px; }
+/* Steuerbefreiter Beleg: USt-Spalte entfällt. */
+.entries-table.no-vat col.c-vat,
+.entries-table.no-vat .vat { display: none; }
 .entries-table thead th {
     font-family: var(--font-mono);
     font-size: 10.5px;

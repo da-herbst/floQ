@@ -216,7 +216,7 @@
                         @if (Model.IsVisible("TableColDesc")) { <th class="col-desc">Bezeichnung</th> }
                         @if (Model.IsVisible("TableColPrice")) { <th class="col-price">Einzelpreis</th> }
                         @if (Model.IsVisible("TableColQty")) { <th class="col-qty">Menge</th> }
-                        @if (Model.IsVisible("TableColTotal")) { <th class="col-total">Netto</th> }
+                        @if (Model.IsVisible("TableColTotal")) { <th class="col-total">@(Model.IsSmallBusiness ? "Betrag" : "Netto")</th> }
                     </tr>
                 </thead>
                 @* Eine tbody-Gruppe pro Position inkl. ihrer Positionsrabatte —
@@ -265,17 +265,17 @@
                         <span>@Model.ReductionTotal.ToString("N2") €</span>
                     </div>
                 }
-                @if (Model.IsVisible("TotalNet"))
+                @if (Model.IsVisible("TotalNet") && !Model.IsSmallBusiness)
                 {
                     <div class="doc-totals-row" style="font-weight:600;">
                         <span>Gesamtbetrag netto</span>
                         <span>@Model.TotalNet.ToString("N2") €</span>
                     </div>
                 }
-                @* USt immer ausweisen, auch bei Steuerbefreiung (RC/Drittland/
-                   Kleinunternehmer: 0 %, unabhängig von den gespeicherten
-                   Positions-Steuersätzen). *@
-                @if (Model.IsVisible("TotalVat"))
+                @* USt auch bei RC/Drittland ausweisen (0 %, unabhängig von den
+                   gespeicherten Positions-Steuersätzen). Kleinunternehmer: keine
+                   USt-Zeile, kein Netto/Brutto — nur Gesamtbetrag + Pflichthinweis. *@
+                @if (Model.IsVisible("TotalVat") && !Model.IsSmallBusiness)
                 {
                     if (Model.VatGroups.Count > 0)
                     {
@@ -298,7 +298,7 @@
                 @if (Model.IsVisible("TotalGross"))
                 {
                     <div class="doc-totals-row doc-totals-gross">
-                        <span>Gesamtbetrag brutto</span>
+                        <span>@(Model.IsSmallBusiness ? "Gesamtbetrag" : "Gesamtbetrag brutto")</span>
                         <span>@Model.TotalGross.ToString("N2") €</span>
                     </div>
                 }

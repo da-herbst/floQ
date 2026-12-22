@@ -51,6 +51,13 @@
     const MODE_PERCENT = 1, MODE_FIXED = 2;
     const round2 = v => Math.sign(v) * Math.round((Math.abs(v) + Number.EPSILON) * 100) / 100;
 
+    /* Steuerbefreiter Beleg: USt ist inaktiv — kein Satz an den Zeilen. Die Sätze
+       bleiben gespeichert, damit sie beim Zurückschalten nicht verloren gehen. */
+    const EXEMPT_NONE = 0, EXEMPT_SMALL_BUSINESS = 3;
+    const exemptMode = () => Number($('fReverseChargeMode').value);
+    const isVatActive = () => exemptMode() === EXEMPT_NONE;
+    const isSmallBusiness = () => exemptMode() === EXEMPT_SMALL_BUSINESS;
+
     function baseIndexesOf(r) {
         if (r.base === 'all') return entries.map((_, i) => i);
         if (r.base === null || r.base === undefined) return [];
@@ -136,7 +143,7 @@
             h('td', { class: indent ? 'pad-desc' : 'pad-desc flat' }, [h('span', { class: 'bullet' }, '•'), textInput(r, 'label', 'Rabatt')]),
             h('td', { colspan: '2' }, modeSelect),
             h('td', {}, numInput(r, valueKey, '0.01', '0')),
-            h('td', {}, r.base === null ? numInput(r, 'vatRate', '0.5', '0') : ''),
+            h('td', { class: 'vat' }, r.base === null ? numInput(r, 'vatRate', '0.5', '0') : ''),
             h('td', { class: 'net', 'data-red-net': rIndex }, ''),
             h('td', { class: 'act' }, h('button', {
                 class: 'entry-act', type: 'button', title: 'Rabatt entfernen',
@@ -157,13 +164,16 @@
     function renderEntries() {
         const locked = isLocked();
         const rows = [];
+        $('entriesTable').classList.toggle('no-vat', !isVatActive());
+        $('entriesNetHead').textContent = isSmallBusiness() ? 'Betrag' : 'Netto';
+        $('asideGrossLabel').textContent = isSmallBusiness() ? 'Gesamtbetrag' : 'Brutto';
         entries.forEach((row, i) => {
             rows.push(h('tr', {}, [
                 h('td', {}, textInput(row, 'description', 'Leistung / Beschreibung')),
                 h('td', {}, numInput(row, 'quantity', '0.01')),
                 h('td', {}, textInput(row, 'unit', 'Std.')),
                 h('td', {}, numInput(row, 'unitPrice', '0.01')),
-                h('td', {}, numInput(row, 'vatRate', '0.5', '0')),
+                h('td', { class: 'vat' }, numInput(row, 'vatRate', '0.5', '0')),
                 h('td', { class: 'net', 'data-pos-net': i }, ''),
                 h('td', { class: 'act' }, locked ? '' : [
                     h('button', {
@@ -184,7 +194,7 @@
 
         const docReductions = reductions.map((r, k) => [r, k]).filter(([r]) => typeof r.base !== 'number');
         if (docReductions.length) {
-            rows.push(h('tr', { class: 'row-section' }, h('td', { colspan: '7' }, 'Rabatte auf den ganzen Beleg')));
+            rows.push(h('tr', { class: 'row-section' }, h('td', { colspan: isVatActive() ? '7' : '6' }, 'Rabatte auf den ganzen Beleg')));
             docReductions.forEach(([r, k]) => rows.push(reductionRow(r, k, false)));
         }
 
@@ -211,7 +221,6 @@
     }
 
     function renderTotals(materialized = materializeAll()) {
-        const rcMode = Number($('fReverseChargeMode').value);
         const subtotal = round2(entries.reduce((s, e) => s + e.quantity * e.unitPrice, 0));
         const reductionTotal = round2(materialized.flat().reduce((s, l) => s + l.amount, 0));
         const lines = allLines();
@@ -224,9 +233,15 @@
             rows.push(row('Zwischensumme', subtotal));
             rows.push(row('abzgl. Rabatt', reductionTotal));
         }
+        // Kleinunternehmer: keine Umsatzsteuer, also auch kein Netto/Brutto.
+        if (isSmallBusiness()) {
+            rows.push(row('Gesamtbetrag', net, 'totals-row gross'));
+            hFill($('totalsBox'), rows);
+            return;
+        }
         rows.push(row('Gesamtbetrag netto', net));
         let vatTotal = 0;
-        if (rcMode === 0) {
+        if (isVatActive()) {
             const groups = {};
             lines.forEach(l => { if (l.vatRate > 0) groups[l.vatRate] = (groups[l.vatRate] || 0) + l.net; });
             Object.keys(groups).map(Number).sort((a, b) => b - a).forEach(rate => {
@@ -249,7 +264,7 @@
         reductions.push({ mode: MODE_PERCENT, percent: 5, fixedAmount: null, vatRate: null, label: '', base: 'all' });
         renderEntries();
     });
-    $('fReverseChargeMode').addEventListener('change', () => renderTotals());
+    $('fReverseChargeMode').addEventListener('change', () => renderEntries());
 
     /* USt-Vorschlag für neue Positionen: der Satz der letzten Position, sonst 20 %. */
     function defaultVatRate() {

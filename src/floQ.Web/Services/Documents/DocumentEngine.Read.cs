@@ -106,7 +106,7 @@ public sealed partial class DocumentEngine
         {
             var lines = TotalsOf(entriesByDoc.TryGetValue(doc.Id, out var list) ? list : []);
             var totalNet = DocumentTotals.Net(lines);
-            // Steuerbefreiung: USt ist hart 0 (wird am PDF trotzdem mit 0 % ausgewiesen).
+            // Steuerbefreiung: USt ist hart 0 (am PDF: RC/Drittland mit 0 %, Kleinunternehmer ohne USt-Zeile).
             var totalVat = DocumentTotals.Vat(lines, doc.ReverseChargeMode);
 
             string? servicePeriod = doc switch
