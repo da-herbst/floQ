@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Manueller (Re-)Deploy von main ohne neuen Commit.
+  workflow_dispatch:
 
 jobs:
   build-test:
@@ -28,3 +30,54 @@ jobs:
 
       - name: Test
         run: dotnet test --configuration Release --no-build --verbosity normal
+
+  # Deploy auf floq.at — nur von main (Push oder manuell) und nur, wenn Build & Test grün sind.
+  # Eiserne Regel: main = live. Der Schlüssel FLOQ_DEPLOY_KEY ist auf dem Server per
+  # forced command auf genau den Deploy-Befehl beschränkt (siehe scripts/setup-ci-deploy.sh).
+  deploy:
+    name: Deploy floq.at
+    needs: build-test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: https://floq.at
+
+    steps:
+      - name: SSH einrichten
+        env:
+          DEPLOY_KEY: ${{ secrets.FLOQ_DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.FLOQ_KNOWN_HOSTS }}
+        run: |
+          if [ -z "$DEPLOY_KEY" ] || [ -z "$KNOWN_HOSTS" ]; then
+            echo "::error::Secrets FLOQ_DEPLOY_KEY / FLOQ_KNOWN_HOSTS fehlen — einmalig scripts/setup-ci-deploy.sh ausführen."
+            exit 1
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/floq_deploy
+          chmod 600 ~/.ssh/floq_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Server — Pull + Rebuild
+        # Der Server führt per forced command ausschließlich den Deploy aus;
+        # ein hier übergebener Befehl würde ignoriert.
+        run: |
+          ssh -T -i ~/.ssh/floq_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            root@46.62.224.113
+
+      - name: Smoke-Test
+        run: |
+          for i in $(seq 1 20); do
+            code="$(curl -s -o /tmp/floq_smoke.html -w '%{http_code}' https://floq.at/ || echo 000)"
+            if [ "$code" = "200" ]; then
+              echo "HTTP 200 nach $i Versuch(en)"
+              exit 0
+            fi
+            echo "Versuch $i: HTTP $code — warte"
+            sleep 6
+          done
+          echo "::error::Smoke-Test fehlgeschlagen — floq.at antwortet nicht mit 200."
+          exit 1

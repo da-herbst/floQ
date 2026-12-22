@@ -108,9 +108,10 @@ ok ".env vorhanden"
 
 echo
 step "Server: Pull + Rebuild"
+# flock: der Push oben loest auch den CI-Deploy aus — beide laufen nacheinander.
 
 ssh -i "${SSH_KEY}" -o StrictHostKeyChecking=accept-new "${SERVER_HOST}" \
-  "set -e; cd '${SERVER_PATH}'; git pull --ff-only; docker compose -f '${COMPOSE_FILE}' up -d --build" \
+  "flock /tmp/floq-deploy.lock sh -c 'cd ${SERVER_PATH} && git pull --ff-only && docker compose -f ${COMPOSE_FILE} up -d --build'" \
   | sed 's/^/    /'
 
 ok "Server-Rebuild durch"

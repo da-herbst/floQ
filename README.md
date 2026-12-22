@@ -32,6 +32,7 @@ floQ/
 ├── tests/
 │   └── floQ.Tests/              xUnit
 ├── scripts/
+│   ├── setup-ci-deploy.sh       Einmal-Setup für den Deploy über GitHub Actions
 │   └── deploy.sh                One-Click-Deploy aus Rider (Push + Server-Pull + Rebuild)
 ├── compose.yaml                 Lokales Postgres für Dev (Port 5433)
 ├── compose.production.yaml      Production-Stack (floq + Postgres)
@@ -92,6 +93,17 @@ chmod 600 .env
 `.env` ist gitignored — wird vom Deploy-Script geprüft, nicht überschrieben.
 
 ### Deploy
+
+**Standard: Push auf `main`** — GitHub Actions baut, testet und deployt danach automatisch
+(Job „Deploy floq.at" in `.github/workflows/ci.yml`). Schlägt Build oder Test fehl, bleibt Live unverändert.
+
+Einmal-Setup dafür (Deploy-Schlüssel mit forced command + GitHub-Secrets):
+
+```bash
+./scripts/setup-ci-deploy.sh
+```
+
+**Alternative von Hand** (z.B. aus Rider):
 
 ```bash
 ./scripts/deploy.sh
