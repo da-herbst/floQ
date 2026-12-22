@@ -13,53 +13,67 @@
 <div class="page-head">
     <div>
         <div class="page-title">Beleg-Layout</div>
-        <div class="page-sub">Blöcke mit der Maus verschieben, feste Texte per Doppelklick ändern. Gezeigt wird eine Musterrechnung.</div>
+        <div class="page-sub" id="pageSub">Blöcke ziehen, feste Texte per Doppelklick ändern. Gezeigt wird eine Musterrechnung.</div>
     </div>
     <div class="hstack">
-        <button class="btn-text" type="button" id="btnReset">Auf Standard zurücksetzen</button>
-        <button class="btn btn-primary" type="button" id="btnSave">Speichern</button>
+        @if (Model.DocumentId is { } documentId)
+        {
+            <a class="btn-text" href="/Billing/Document?id=@documentId">Zurück zum Beleg</a>
+        }
+        <button class="btn btn-primary" type="button" id="btnSave" disabled>Speichern</button>
     </div>
 </div>
 
-@if (!Model.IsActive)
-{
-    <div class="aside-note" style="margin-bottom:24px">Dieses Layout wird erst gedruckt, wenn im <a class="aside-link" href="/Settings/CompanyProfile">Firmenprofil</a> das Druckbild „Minimal" gewählt ist.</div>
-}
-
-<div class="two-col">
-    <div class="le-stage">
-        <div class="le-page" id="lePage">
-            <partial name="~/Pages/Print/_BillingDocumentMinimal.cshtml" model="Model.Sample" />
-            <div class="le-grid" id="leGrid"></div>
-            <div class="le-box" id="leBox" hidden><span class="le-tag" id="leTag"></span><span class="le-handle" id="leHandle" title="Breite ziehen"></span></div>
+<div class="le-editor">
+    <div class="le-main">
+        <div class="le-toolbar">
+            <button class="btn-text" type="button" id="btnUndo" title="Strg/⌘ + Z" disabled>Rückgängig</button>
+            <button class="btn-text" type="button" id="btnRedo" title="Strg/⌘ + Umschalt + Z" disabled>Wiederholen</button>
+            <span class="le-spacer"></span>
+            <div class="field-check"><input type="checkbox" id="fGrid" checked /><label for="fGrid">Raster</label></div>
+            <label class="le-snap">Einrasten
+                <select id="fSnap">
+                    <option value="5">5 mm</option>
+                    <option value="1" selected>1 mm</option>
+                    <option value="0">Frei</option>
+                </select>
+            </label>
+        </div>
+        <div class="le-stage" id="leStage">
+            <div class="le-page" id="lePage">
+                <partial name="~/Pages/Print/_BillingDocumentMinimal.cshtml" model="Model.Sample" />
+                <div class="le-grid" id="leGrid"></div>
+                <div class="le-guide is-x" id="leGuideX" hidden></div>
+                <div class="le-guide is-y" id="leGuideY" hidden></div>
+                <div class="le-box" id="leBox" hidden><span class="le-tag" id="leTag"></span><span class="le-handle" id="leHandle" title="Breite ziehen"></span></div>
+            </div>
         </div>
     </div>
 
-    <aside>
-        <div class="sb-heading">Raster</div>
-        <div class="field select-wrap" style="margin:20px 0 16px"><label>Einrasten</label>
-            <select id="fSnap">
-                <option value="5">5 mm</option>
-                <option value="1" selected>1 mm</option>
-                <option value="0">Frei</option>
-            </select>
-        </div>
-        <div class="field-check"><input type="checkbox" id="fGrid" checked /><label for="fGrid">Raster anzeigen</label></div>
+    <aside class="le-panel">
+        <div class="sb-heading">Blöcke</div>
+        <div class="le-list" id="blockList"></div>
 
-        <div class="sb-heading" style="margin-top:40px">Block</div>
-        <div class="field select-wrap" style="margin:20px 0 16px"><label>Ausgewählt</label><select id="fBlock"></select></div>
-        <div class="le-fields" id="blockFields">
-            <div class="field mono"><label>Links mm</label><input id="fLeft" type="number" step="0.5" /></div>
-            <div class="field mono"><label>Oben mm</label><input id="fTop" type="number" step="0.5" /></div>
-            <div class="field mono" id="widthField"><label>Breite mm</label><input id="fWidth" type="number" step="0.5" /></div>
-            <div class="field mono" id="sizeField"><label>Schrift pt</label><input id="fSize" type="number" step="0.5" /></div>
+        <div class="sb-heading" id="blockTitle">Block</div>
+        <div id="logoFields" hidden>
+            <input type="file" id="logoFile" accept=".svg,.png,.jpg,.jpeg,image/svg+xml,image/png,image/jpeg" hidden />
+            <div class="hstack le-logo-actions">
+                <button class="btn btn-secondary" type="button" id="btnLogoUpload">Logo hochladen</button>
+                <button class="btn-text" type="button" id="btnLogoDelete">Entfernen</button>
+            </div>
+            <div class="aside-note">SVG, PNG oder JPG bis 2 MB. Am schärfsten druckt SVG. Du kannst die Datei auch auf das Blatt ziehen.</div>
         </div>
-        <div class="field-check" id="visibleField" style="margin-top:16px"><input type="checkbox" id="fVisible" /><label for="fVisible">Drucken</label></div>
-        <div class="aside-note" id="blockNote" style="padding-top:12px"></div>
-
-        <div class="sb-heading" style="margin-top:40px">Feste Texte</div>
         <div class="le-texts" id="textFields"></div>
-        <div class="aside-note" style="padding-top:12px">Leer lassen = Standardtext.</div>
+        <div class="le-fields">
+            <div class="field mono"><label for="fLeft">Links mm</label><input id="fLeft" type="number" step="0.5" /></div>
+            <div class="field mono"><label for="fTop">Oben mm</label><input id="fTop" type="number" step="0.5" /></div>
+            <div class="field mono" id="widthField"><label for="fWidth">Breite mm</label><input id="fWidth" type="number" step="0.5" /></div>
+            <div class="field mono" id="sizeField"><label for="fSize">Schrift pt</label><input id="fSize" type="number" step="0.5" /></div>
+        </div>
+        <div class="field-check" id="visibleField"><input type="checkbox" id="fVisible" /><label for="fVisible">Drucken</label></div>
+        <div class="aside-note" id="blockNote"></div>
+
+        <button class="btn-text le-reset" type="button" id="btnReset">Layout auf Standard zurücksetzen</button>
     </aside>
 </div>
 

@@ -2,6 +2,7 @@ using floQ.Domain.Billing;
 using floQ.Domain.Settings;
 using floQ.Web.Data;
 using floQ.Web.Services.Pdf;
+using floQ.Web.Services.Storage;
 using floQ.Web.Services.Time;
 using floQ.Web.Tenancy;
 using Microsoft.AspNetCore.Authorization;
@@ -24,7 +25,7 @@ namespace floQ.Web.Pages.Print;
 /// siehe <see cref="InternalRenderRequirement"/>.
 /// </summary>
 [Authorize(Policy = InternalRenderRequirement.PolicyName)]
-public class BillingDocumentModel(AppDbContext db, ITenantContext tenantContext) : PageModel
+public class BillingDocumentModel(AppDbContext db, ITenantContext tenantContext, LogoStorage logos) : PageModel
 {
     [BindProperty(SupportsGet = true)]
     public int Id { get; set; }
@@ -50,16 +51,36 @@ public class BillingDocumentModel(AppDbContext db, ITenantContext tenantContext)
     /// <summary>Layout „Minimal" des Tenants (Positionen + feste Texte).</summary>
     public MinimalLayout Minimal { get; set; } = MinimalLayout.From([]);
 
-    private async Task<MinimalLayout> LoadMinimalLayoutAsync()
-        => MinimalLayout.From(await db.BillingLayoutItems.AsNoTracking()
+    /// <summary>Logo als data-URI (nur Layout „Minimal"); null = keines hinterlegt.</summary>
+    public string? LogoDataUri { get; set; }
+
+    /// <summary>Layout-Editor: Logo-Block auch ohne Logo ausgeben (Platzhalter).</summary>
+    public bool IsEditorSample { get; set; }
+
+    private async Task LoadMinimalLayoutAsync()
+    {
+        Minimal = MinimalLayout.From(await db.BillingLayoutItems.AsNoTracking()
             .Where(i => i.Template == DocumentTemplate.Minimal).ToListAsync());
+        LogoDataUri = await logos.GetDataUriAsync(OwnCompany);
+    }
 
     /// <summary>Musterrechnung für den Layout-Editor: eigene Firmendaten, erfundener
     /// Kunde — nichts davon wird gespeichert.</summary>
     public async Task LoadSampleAsync()
     {
         OwnCompany = await db.CompanyProfiles.AsNoTracking().FirstOrDefaultAsync();
-        Minimal = await LoadMinimalLayoutAsync();
+        await LoadMinimalLayoutAsync();
+        IsEditorSample = true;
+        if (OwnCompany is { } own)
+        {
+            // Leere Absenderdaten mit Platzhaltern zeigen, sonst wäre der Block unsichtbar.
+            static string Or(string? value, string placeholder) => string.IsNullOrWhiteSpace(value) ? placeholder : value;
+            own.LegalName = Or(own.LegalName, "Dein Name");
+            own.Street = Or(own.Street, "Deine Straße 1");
+            own.ZipCode = Or(own.ZipCode, "1010");
+            own.City = Or(own.City, "Wien");
+            own.Iban = Or(own.Iban, "AT000000000000000000");
+        }
         var texts = await db.BillingTexts.AsNoTracking().FirstOrDefaultAsync(t => t.DocumentType == DocumentType.Invoice);
         IntroText = texts?.IntroText ?? "";
         ClosingText = texts?.ClosingText ?? "";
@@ -296,7 +317,7 @@ public class BillingDocumentModel(AppDbContext db, ITenantContext tenantContext)
         // Absender (genau ein CompanyProfile pro Tenant)
         OwnCompany = await db.CompanyProfiles.AsNoTracking().FirstOrDefaultAsync();
         if (Template == DocumentTemplate.Minimal)
-            Minimal = await LoadMinimalLayoutAsync();
+            await LoadMinimalLayoutAsync();
 
         return Page();
     }

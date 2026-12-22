@@ -8,8 +8,9 @@ public sealed record LayoutBlock(
     string Key, string Label, double Top, double Left, double? Width, double? FontSize,
     bool IsVisible = true, bool CanHide = false);
 
-/// <summary>Fester, vom Tenant änderbarer Text („rechnung" → „faktura").</summary>
-public sealed record LayoutText(string Key, string Label, string Value);
+/// <summary>Fester, vom Tenant änderbarer Text („rechnung" → „faktura").
+/// <paramref name="Block"/> = Block, in dem er gedruckt wird.</summary>
+public sealed record LayoutText(string Key, string Label, string Block, string Value);
 
 /// <summary>
 /// Layout „Minimal" eines Tenants: Blockpositionen und feste Texte. Gespeichert werden
@@ -26,10 +27,12 @@ public sealed class MinimalLayout
     public const double TableMinTop = 24;
     public const int MaxTextLength = 60;
 
-    public const string Table = "Table", Line = "Line", Title = "Title";
+    public const string Table = "Table", Line = "Line", Title = "Title", Logo = "Logo";
 
     public static readonly IReadOnlyList<LayoutBlock> DefaultBlocks =
     [
+        // Wird nur gedruckt, wenn ein Logo hochgeladen ist; die Höhe folgt der Breite.
+        new(Logo, "Logo", 10, 147, 40, null, CanHide: true),
         new(Title, "Titel", 25, 22, null, 60, CanHide: true),
         new("Number", "Belegnummer", 50, 23, null, 10),
         new("Date", "Datum", 50, 62, null, 10),
@@ -44,21 +47,21 @@ public sealed class MinimalLayout
 
     public static readonly IReadOnlyList<LayoutText> DefaultTexts =
     [
-        new("TitleInvoice", "Titel Rechnung", "rechnung"),
-        new("TitleQuote", "Titel Angebot", "angebot"),
-        new("TitleCreditNote", "Titel Gutschrift", "gutschrift"),
-        new("TitleCancellation", "Titel Storno", "stornorechnung"),
-        new("TitleReminder", "Titel Zahlungserinnerung", "zahlungserinnerung"),
-        new("TitleDunning", "Titel Mahnung", "mahnung"),
-        new("NumberPrefix", "Vor der Nummer", "Nr."),
-        new("PeriodPrefix", "Vor dem Leistungszeitraum", "Leistung:"),
-        new("ColDescription", "Spalte Bezeichnung", "Leistung."),
-        new("ColQuantity", "Spalte Menge", "Menge."),
-        new("ColPrice", "Spalte Preis", "Preis."),
-        new("ColUnitPrice", "Spalte Preis (mit Betrag)", "Preis / Einheit."),
-        new("ColTotal", "Spalte Betrag", "Betrag."),
-        new("Total", "Summenzeile", "Gesamt"),
-        new("Thanks", "Schlusszeile", "Vielen Dank."),
+        new("TitleInvoice", "Titel Rechnung", Title, "rechnung"),
+        new("TitleQuote", "Titel Angebot", Title, "angebot"),
+        new("TitleCreditNote", "Titel Gutschrift", Title, "gutschrift"),
+        new("TitleCancellation", "Titel Storno", Title, "stornorechnung"),
+        new("TitleReminder", "Titel Zahlungserinnerung", Title, "zahlungserinnerung"),
+        new("TitleDunning", "Titel Mahnung", Title, "mahnung"),
+        new("NumberPrefix", "Vor der Nummer", "Number", "Nr."),
+        new("PeriodPrefix", "Vor dem Leistungszeitraum", "Meta", "Leistung:"),
+        new("ColDescription", "Spalte Bezeichnung", Table, "Leistung."),
+        new("ColQuantity", "Spalte Menge", Table, "Menge."),
+        new("ColPrice", "Spalte Preis", Table, "Preis."),
+        new("ColUnitPrice", "Spalte Preis (mit Betrag)", Table, "Preis / Einheit."),
+        new("ColTotal", "Spalte Betrag", Table, "Betrag."),
+        new("Total", "Summenzeile", Table, "Gesamt"),
+        new("Thanks", "Schlusszeile", "Thanks", "Vielen Dank."),
     ];
 
     private const string TextKeyPrefix = "Text.";

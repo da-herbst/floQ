@@ -39,6 +39,7 @@
 .min-block .gap { margin-top: 0.95em; }
 .min-block[data-block="Notes"] { font-weight: 300; }
 .min-title { font-size: 1em; font-weight: 700; letter-spacing: -0.035em; white-space: nowrap; }
+.min-logo { display: block; width: 100%; height: auto; }
 .min-line { height: 1mm; background: var(--min-ink); }
 
 /* ── Tabelle + Summen + Texte ─────────────────────────────── */

@@ -37,7 +37,7 @@ public class MinimalLayoutTests
     {
         var blocks = Default.Blocks.Select(b => b with { IsVisible = false }).ToList();
         var layout = MinimalLayout.From(MinimalLayout.ToItems(blocks, []).Items);
-        Assert.Equal(["Title", "Line", "Thanks"], layout.Blocks.Where(b => !b.IsVisible).Select(b => b.Key));
+        Assert.Equal(["Logo", "Title", "Line", "Thanks"], layout.Blocks.Where(b => !b.IsVisible).Select(b => b.Key));
     }
 
     [Theory]
@@ -56,4 +56,8 @@ public class MinimalLayoutTests
         Assert.Equal(60, Default.TitleFontSize("rechnung"));
         Assert.InRange(Default.TitleFontSize("zahlungserinnerung"), 40, 59);
     }
+
+    [Fact]
+    public void Jeder_feste_Text_gehoert_zu_einem_Block()
+        => Assert.All(Default.Texts, t => Assert.Contains(MinimalLayout.DefaultBlocks, b => b.Key == t.Block));
 }

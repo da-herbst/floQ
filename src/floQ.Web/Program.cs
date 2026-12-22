@@ -124,6 +124,7 @@ builder.Services.AddScoped<IDocumentEngine, DocumentEngine>();
 // + tenant-getrenntes Upload-Root für persistierte Beleg-PDFs/Briefpapier.
 builder.Services.AddSingleton<HtmlToPdfService>();
 builder.Services.AddSingleton<UploadStorage>();
+builder.Services.AddSingleton<LogoStorage>();
 
 // Versand: Tenant-SMTP (Passwort verschlüsselt in TenantSecrets),
 // Distribution mit Tracking-Link oder PDF-Anhang. Alles scoped —
