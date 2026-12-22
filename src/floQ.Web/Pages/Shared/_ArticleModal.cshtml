@@ -1,0 +1,23 @@
+@* Artikel anlegen / bearbeiten — Artikelseite und Beleg-Editor (js/article-modal.js). *@
+<div class="modal-scrim" id="articleModal" hidden>
+    <div class="modal">
+        <div class="modal-header">
+            <div class="modal-eyebrow" id="articleEyebrow">Neuer Artikel</div>
+            <div class="modal-title" id="articleTitle">Artikel anlegen</div>
+        </div>
+        <div class="modal-body">
+            <div class="form-grid">
+                <div class="field span-2"><label for="aName">Artikel *</label><input id="aName" maxlength="256" /></div>
+                <div class="field span-2"><label for="aDetails">Bezeichnung</label><textarea id="aDetails" rows="3" maxlength="4000"></textarea></div>
+                <div class="field"><label for="aUnitPrice" id="articlePriceLabel">Preis netto (€)</label><input id="aUnitPrice" type="number" step="0.01" min="0" /></div>
+                <div class="field"><label for="aUnit">Einheit</label><input id="aUnit" maxlength="32" placeholder="Std." /></div>
+                <div class="field" id="articleVatField"><label for="aVatRate">USt (%)</label><input id="aVatRate" type="number" step="0.5" min="0" max="100" /></div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-text" type="button" id="btnArticleDelete" hidden>Löschen</button>
+            <button class="btn-text" type="button" id="btnArticleCancel">Abbrechen</button>
+            <button class="btn btn-primary" type="button" id="btnArticleSave">Speichern</button>
+        </div>
+    </div>
+</div>

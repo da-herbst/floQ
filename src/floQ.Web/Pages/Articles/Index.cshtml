@@ -1,0 +1,39 @@
+@page
+@model floQ.Web.Pages.Articles.IndexModel
+@{
+    Layout = "_LayoutApp";
+    ViewData["Title"] = "Artikel";
+    ViewData["NavActive"] = "articles";
+}
+
+<div class="page-head">
+    <div>
+        <div class="page-title">Artikel</div>
+        <div class="page-sub">Deine Leistungen und Produkte — beim Beleg wählen, Bezeichnung und Preis werden übernommen.</div>
+    </div>
+    <button class="btn btn-primary" id="btnNewArticle">+&nbsp;&nbsp;Neuer Artikel</button>
+</div>
+
+<div class="two-col">
+    <div>
+        <div class="field" style="margin-bottom:8px"><input id="articleSearch" placeholder="Suchen — Artikel, Bezeichnung" /></div>
+        <div class="ent-list topline" id="articleList">
+            <div class="ent-empty">Lädt …</div>
+        </div>
+    </div>
+
+    <aside>
+        <div class="sb-heading">Ergebnis</div>
+        <div class="meta-list">
+            <div class="meta-row"><span>Artikel</span><span class="meta-value" id="sumArticles">0</span></div>
+        </div>
+    </aside>
+</div>
+
+<partial name="_ArticleModal" />
+
+@section Scripts {
+    <script src="~/js/api.js" asp-append-version="true"></script>
+    <script src="~/js/article-modal.js" asp-append-version="true"></script>
+    <script src="~/js/articles.js" asp-append-version="true"></script>
+}

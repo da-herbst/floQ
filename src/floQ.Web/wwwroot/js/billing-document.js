@@ -17,6 +17,7 @@
     let reductions = [];   // Rabatte als Definition: { mode, percent, fixedAmount, vatRate, label, base }
                            // base = Index der Position (Positionsrabatt) | 'all' (Gesamtrabatt) | null (Festbetrag)
     let customers = [];    // Kundenstamm für die Empfänger-Auswahl
+    let articles = [];     // Artikelstamm für die Positionen (Freitext bleibt möglich)
 
     const $ = id => document.getElementById(id);
     const isDraft = () => detail && detail.status === 0;
@@ -124,6 +125,110 @@
         return bindInput(h('input', { value: obj[key] ?? '', placeholder }), obj, key, false);
     }
 
+    // ── Artikelauswahl ──────────────────────────────────────────────────
+    const MAX_SUGGESTIONS = 8;
+
+    function applyArticle(row, article) {
+        Object.assign(row, {
+            description: article.name, details: article.details, unit: article.unit,
+            unitPrice: article.unitPrice, vatRate: article.vatRate,
+        });
+        renderEntries();
+        const cells = $('entriesBody').querySelectorAll('.entry-article');
+        cells[entries.indexOf(row)].closest('tr').querySelector('input.num').select();
+    }
+
+    function createArticle(row) {
+        floqArticleModal.open({
+            preset: { name: row.description.trim(), details: row.details || '', unit: row.unit, unitPrice: row.unitPrice, vatRate: row.vatRate },
+            smallBusiness: isSmallBusiness(),
+            onSaved: (article) => {
+                articles.push(article);
+                applyArticle(row, article);
+            },
+        });
+    }
+
+    /* Freitextfeld mit Vorschlägen aus dem Artikelstamm (Combobox: Pfeile, Enter, Esc). */
+    function articleInput(row) {
+        const input = textInput(row, 'description', 'Artikel');
+        input.classList.add('entry-article');
+        for (const [k, v] of Object.entries({
+            role: 'combobox', autocomplete: 'off', maxlength: 1024, 'aria-label': 'Artikel',
+            'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': 'articleOptions',
+        })) input.setAttribute(k, v);
+
+        let list = null;
+        let active = -1;
+
+        function close() {
+            if (list) list.remove();
+            list = null;
+            active = -1;
+            input.setAttribute('aria-expanded', 'false');
+            input.removeAttribute('aria-activedescendant');
+        }
+
+        function setActive(index) {
+            active = index;
+            [...list.children].forEach((el, i) => {
+                el.classList.toggle('is-active', i === index);
+                el.setAttribute('aria-selected', String(i === index));
+            });
+            input.setAttribute('aria-activedescendant', list.children[index].id);
+        }
+
+        function option(index, children, onPick, extraClass = '') {
+            return h('div', {
+                class: `article-option${extraClass}`, role: 'option', id: `articleOption${index}`, 'aria-selected': 'false',
+                // mousedown statt click: sonst schließt der Fokusverlust die Liste vorher.
+                onmousedown: (e) => { e.preventDefault(); close(); onPick(); },
+            }, children);
+        }
+
+        function open() {
+            close();
+            const text = input.value.trim();
+            const q = text.toLowerCase();
+            const options = articles
+                .filter(a => `${a.name}\n${a.details}`.toLowerCase().includes(q))
+                .slice(0, MAX_SUGGESTIONS)
+                .map((a, i) => option(i, [h('span', { class: 'ao-name' }, a.name), h('span', { class: 'ao-price' }, floqFmt.money(a.unitPrice))],
+                    () => applyArticle(row, a)));
+            if (text && !articles.some(a => a.name.toLowerCase() === q))
+                options.push(option(options.length, `+ „${text}" als Artikel anlegen`, () => createArticle(row), ' is-create'));
+            if (!options.length) return;
+
+            const box = input.getBoundingClientRect();
+            list = h('div', { class: 'article-options', role: 'listbox', id: 'articleOptions', 'aria-label': 'Artikel' }, options);
+            list.style.left = `${box.left + window.scrollX}px`;
+            list.style.top = `${box.bottom + window.scrollY}px`;
+            list.style.width = `${box.width}px`;
+            document.body.appendChild(list);
+            input.setAttribute('aria-expanded', 'true');
+        }
+
+        input.addEventListener('focus', open);
+        input.addEventListener('click', () => { if (!list) open(); });
+        input.addEventListener('input', open);
+        input.addEventListener('blur', close);
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (!list) open();
+                if (!list) return;
+                const count = list.children.length;
+                setActive(e.key === 'ArrowDown' ? (active + 1) % count : (active <= 0 ? count : active) - 1);
+            } else if (e.key === 'Enter' && list && active >= 0) {
+                e.preventDefault();
+                list.children[active].dispatchEvent(new MouseEvent('mousedown', { cancelable: true }));
+            } else if (e.key === 'Escape') {
+                close();
+            }
+        });
+        return input;
+    }
+
     /* Bezeichnung: wächst mit dem Text, leer nur eine Zeile. */
     function detailsInput(row) {
         const el = h('textarea', { class: 'entry-details', rows: 1, maxlength: 4000, placeholder: 'Bezeichnung (optional)', 'aria-label': 'Bezeichnung' });
@@ -188,7 +293,7 @@
         $('asideGrossLabel').textContent = isSmallBusiness() ? 'Gesamtbetrag' : 'Brutto';
         entries.forEach((row, i) => {
             rows.push(h('tr', {}, [
-                h('td', {}, [textInput(row, 'description', 'Artikel'), detailsInput(row)]),
+                h('td', {}, [articleInput(row), detailsInput(row)]),
                 h('td', {}, numInput(row, 'quantity', '0.01')),
                 h('td', {}, textInput(row, 'unit', 'Std.')),
                 h('td', {}, numInput(row, 'unitPrice', '0.01')),
@@ -352,7 +457,7 @@
         $('tabPositionen').hidden = detail.type === 5;
 
         if (isDraft()) {
-            draft = await floqApi.get(`/api/v1/documents/${docId}/draft`);
+            [draft, articles] = await Promise.all([floqApi.get(`/api/v1/documents/${docId}/draft`), floqApi.get('/api/v1/articles')]);
             fillForm();
             // Kundenwahl nur bei Angebot/Rechnung — Folgebelege erben den Empfänger des Originals.
             $('customerPickField').hidden = ![1, 2].includes(detail.type);

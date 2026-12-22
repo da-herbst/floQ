@@ -381,6 +381,11 @@ a.kpi:hover .kpi-value { color: #000; }
     font-size: 14px;
 }
 .ent-amount.is-zero { color: var(--faint); }
+/* Artikelliste: Text links, Einheit und Preis rechts. */
+.ent-text { flex: 1; min-width: 0; }
+.ent-title { font-size: 14.5px; font-weight: 500; }
+.ent-text .ent-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ent-unit { flex: 0 0 auto; font-size: 13px; color: var(--muted); }
 /* Leer-Zustand: Newsreader italic, floq-Schmäh. */
 .ent-empty {
     font-family: var(--font-serif);
@@ -502,6 +507,28 @@ a.kpi:hover .kpi-value { color: #000; }
     border-radius: 0;
 }
 .entries-table input.num { font-family: var(--font-mono); font-size: 13.5px; text-align: right; }
+/* Artikelvorschläge unter dem Artikelfeld (am body, damit die Tabelle nichts abschneidet). */
+.article-options {
+    position: absolute;
+    z-index: 20;
+    min-width: 260px;
+    background: var(--card);
+    border: 1px solid var(--ink);
+}
+.article-option {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 12px;
+    font-size: 14px;
+    cursor: pointer;
+}
+.article-option + .article-option { border-top: 1px solid var(--line); }
+.article-option:hover,
+.article-option.is-active { background: var(--fill); }
+.article-option .ao-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.article-option .ao-price { flex: 0 0 auto; font-family: var(--font-mono); font-size: 13px; color: var(--ink-2); }
+.article-option.is-create { color: var(--ink-2); overflow-wrap: anywhere; }
 .entries-table textarea.entry-details {
     display: block;
     width: 100%;
@@ -770,10 +797,13 @@ a.kpi:hover .kpi-value { color: #000; }
 
 /* ── Responsive (~390px): Aside unter den Inhalt, KPI 2×2, Tabelle scrollt ── */
 @media (max-width: 900px) {
-    .app-header { padding: 0 20px; }
+    /* Navigation in eigener Zeile unter Marke und Benutzer, bei Bedarf wischbar. */
+    .app-header { height: auto; flex-wrap: wrap; padding: 14px 20px 0; }
+    .app-nav { order: 1; flex: 0 0 100%; gap: 22px; overflow-x: auto; scrollbar-width: none; }
+    .app-nav a { padding: 12px 0 10px; }
     .app-main { padding: 32px 20px 64px; }
     .two-col,
-    .dash-cols { grid-template-columns: 1fr; gap: 40px; }
+    .dash-cols { grid-template-columns: minmax(0, 1fr); gap: 40px; }
     .kpi-grid { grid-template-columns: 1fr 1fr; }
     .kpi { border-top: 1px solid var(--line); }
     .kpi:nth-child(-n+2) { border-top: 0; }

@@ -52,6 +52,7 @@ public class AppDbContext(
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<ReminderInvoice> ReminderInvoices => Set<ReminderInvoice>();
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<Article> Articles => Set<Article>();
     public DbSet<DocumentNumberConfig> DocumentNumberConfigs => Set<DocumentNumberConfig>();
     public DbSet<BillingText> BillingTexts => Set<BillingText>();
     public DbSet<ReminderLevelConfig> ReminderLevelConfigs => Set<ReminderLevelConfig>();
@@ -241,6 +242,17 @@ public class AppDbContext(
             b.Property(c => c.CountryCode).HasMaxLength(2);
             b.Property(c => c.VatId).HasMaxLength(32);
             b.HasIndex(c => new { c.TenantId, c.Name });
+        });
+
+        modelBuilder.Entity<Article>(b =>
+        {
+            b.HasKey(a => a.Id);
+            b.Property(a => a.Name).HasMaxLength(Article.MaxNameLength);
+            b.Property(a => a.Details).HasMaxLength(DocumentEntry.MaxDetailsLength);
+            b.Property(a => a.Unit).HasMaxLength(Article.MaxUnitLength);
+            b.Property(a => a.UnitPrice).HasPrecision(18, 4);
+            b.Property(a => a.VatRate).HasPrecision(5, 2);
+            b.HasIndex(a => new { a.TenantId, a.Name });
         });
 
         modelBuilder.Entity<DocumentNumberConfig>(b =>

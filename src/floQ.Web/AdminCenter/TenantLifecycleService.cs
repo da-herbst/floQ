@@ -40,6 +40,7 @@ public class TenantLifecycleService(
         typeof(Domain.Billing.DocumentDistribution),
         typeof(Domain.Billing.Document),
         typeof(Domain.Billing.Customer),
+        typeof(Domain.Billing.Article),
         typeof(Domain.Billing.DocumentNumberConfig),
         typeof(Domain.Billing.BillingText),
         typeof(Domain.Billing.ReminderLevelConfig),
@@ -71,6 +72,7 @@ public class TenantLifecycleService(
         await db.DocumentDistributions.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ExecuteDeleteAsync(ct);
         await db.Documents.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ExecuteDeleteAsync(ct);
         await db.Customers.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ExecuteDeleteAsync(ct);
+        await db.Articles.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ExecuteDeleteAsync(ct);
         await db.DocumentNumberConfigs.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ExecuteDeleteAsync(ct);
         await db.BillingTexts.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ExecuteDeleteAsync(ct);
         await db.ReminderLevelConfigs.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ExecuteDeleteAsync(ct);

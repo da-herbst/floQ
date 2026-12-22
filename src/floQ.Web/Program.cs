@@ -204,6 +204,7 @@ app.MapCompanyProfileApi();
 app.MapDocumentLayoutApi();
 app.MapNumberConfigApi();
 app.MapCustomerApi();
+app.MapArticleApi();
 app.MapDistributionApi();
 
 app.Run();
