@@ -1,9 +1,11 @@
 using System.Security.Claims;
 using Fido2NetLib;
+using floQ.Web.AdminCenter;
 using floQ.Web.Auth;
 using floQ.Web.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace floQ.Web.Pages.Auth;
@@ -11,6 +13,9 @@ namespace floQ.Web.Pages.Auth;
 [IgnoreAntiforgeryToken] // WebAuthn-Antwort ist kryptografisch an Origin gebunden — CSRF-immun.
 public class RegisterModel(
     IPasskeyService passkeys,
+    LoginCodeService codes,
+    RegistrationLimiter limiter,
+    TenantApprovalService approval,
     AppDbContext db,
     IOptions<RegistrationOptions> registration,
     ILogger<RegisterModel> log) : PageModel
@@ -63,13 +68,29 @@ public class RegisterModel(
                 ?? throw new InvalidOperationException("Keine aktive Registrierung in dieser Session.");
             var options = CredentialCreateOptions.FromJson(optionsJson);
 
+            var isNewAccount = CurrentUserId is null;
+            if (isNewAccount && !limiter.TryCreateAccount(HttpContext.Connection.RemoteIpAddress?.ToString() ?? ""))
+                throw new InvalidOperationException("Zu viele Registrierungen. Bitte versuche es in einer Stunde wieder.");
+
             var userId = await passkeys.CompleteRegistrationAsync(
                 req.Attestation, options, req.CredentialName, CurrentUserId, ct);
 
             HttpContext.Session.Remove(SessionKey);
             await SignInService.SignInAsync(HttpContext, db, userId, ct);
 
-            return new JsonResult(new { success = true, data = new { redirect = "/" } });
+            if (!isNewAccount || await IsApprovedAsync(userId, ct))
+                return new JsonResult(new { success = true, data = new { redirect = "/" } });
+
+            try
+            {
+                await codes.BeginVerificationAsync(userId, ct);
+            }
+            catch (Exception ex)
+            {
+                // Konto steht; auf der Warteseite lässt sich der Code neu anfordern.
+                log.LogError(ex, "Bestätigungscode für {UserId} nicht zustellbar.", userId);
+            }
+            return new JsonResult(new { success = true, data = new { redirect = TenantApprovalMiddleware.PendingPath } });
         }
         catch (Exception ex)
         {
@@ -77,4 +98,10 @@ public class RegisterModel(
             return new JsonResult(new { success = false, errorMessage = ex.Message });
         }
     }
+
+    private async Task<bool> IsApprovedAsync(Guid userId, CancellationToken ct) =>
+        approval.IsApproved(await db.UserTenants
+            .Where(ut => ut.UserId == userId && ut.IsDefault)
+            .Select(ut => ut.TenantId)
+            .SingleAsync(ct));
 }

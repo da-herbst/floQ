@@ -1,37 +1,24 @@
-using System.Security.Cryptography;
 using Fido2NetLib;
-using Fido2NetLib.Objects;
 using floQ.Domain.Identity;
-using floQ.Web.AdminCenter;
 using floQ.Web.Auth;
 using floQ.Web.Data;
-using floQ.Web.Tenancy;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace floQ.Tests.Auth;
 
 /// <summary>
 /// Wer darf einen Passkey anlegen? Die Browser-Kryptografie ist gestubbt —
 /// geprüft werden die Konto-Regeln in <see cref="PasskeyService"/> gegen eine
-/// echte (SQLite-In-Memory-)Datenbank.
+/// echte (SQLite-In-Memory-)Datenbank. „Vergeben" heißt: Adresse bestätigt.
 /// </summary>
 public sealed class PasskeyRegistrationTests : IDisposable
 {
     private const string Mail = "opfer@example.com";
-    private static readonly CancellationToken Ct = CancellationToken.None;
 
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly TestHost _host = new();
 
-    public PasskeyRegistrationTests()
-    {
-        _connection.Open();
-        using var db = NewDb();
-        db.Database.EnsureCreated(); // nur Test-Schema, Migrationen sind Postgres-spezifisch
-    }
-
-    public void Dispose() => _connection.Dispose();
+    public void Dispose() => _host.Dispose();
 
     [Fact]
     public async Task Offen_NeuesKonto_LegtUserMandantUndPasskeyAn()
@@ -162,62 +149,25 @@ public sealed class PasskeyRegistrationTests : IDisposable
     public void Schalter_OhneKonfiguration_IstGeschlossen()
         => Assert.False(new RegistrationOptions().Enabled);
 
-    // ── Helfer: je Schritt ein eigener DbContext, wie bei getrennten Requests ──
+    // ── Helfer ──
 
-    private async Task<Guid> RegisterAsync(string email) => await CompleteAsync(await BeginAsync(email));
+    private Task<Guid> RegisterAsync(string email) => _host.RegisterVerifiedAsync(email);
 
-    private async Task<CredentialCreateOptions> BeginAsync(
-        string email, Guid? currentUserId = null, bool open = true)
+    private Task<CredentialCreateOptions> BeginAsync(string email, Guid? currentUserId = null, bool open = true)
     {
-        using var db = NewDb();
-        return await NewService(db, open).BeginRegistrationAsync(email, "Test", currentUserId, Ct);
+        _host.Registration.Enabled = open;
+        return _host.BeginAsync(email, currentUserId);
     }
 
-    private async Task<Guid> CompleteAsync(
-        CredentialCreateOptions options, Guid? currentUserId = null, bool open = true)
+    private Task<Guid> CompleteAsync(CredentialCreateOptions options, Guid? currentUserId = null, bool open = true)
     {
-        using var db = NewDb();
-        return await NewService(db, open).CompleteRegistrationAsync(null!, options, "Passkey", currentUserId, Ct);
+        _host.Registration.Enabled = open;
+        return _host.CompleteAsync(options, currentUserId);
     }
 
-    private async Task AssertPasskeyCountAsync(int expected)
-    {
-        using var db = NewDb();
-        Assert.Equal(expected, await db.PasskeyCredentials.CountAsync());
-    }
+    private async Task AssertPasskeyCountAsync(int expected) =>
+        Assert.Equal(expected, await _host.DbAsync(db => db.PasskeyCredentials.CountAsync()));
 
-    private AppDbContext NewDb() =>
-        new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options, new TenantContext());
-
-    private static PasskeyService NewService(AppDbContext db, bool open) =>
-        new(new StubFido2(), db, Options.Create(new RegistrationOptions { Enabled = open }), new AdminCenterSyncTrigger());
-
-    /// <summary>Echte Options-Erzeugung, aber jede Attestation gilt als gültig.</summary>
-    private sealed class StubFido2 : IFido2
-    {
-        private readonly Fido2 _inner = new(new Fido2Configuration
-        {
-            ServerDomain = "localhost",
-            ServerName = "Test",
-            Origins = new HashSet<string> { "https://localhost" }
-        });
-
-        public CredentialCreateOptions RequestNewCredential(RequestNewCredentialParams p) => _inner.RequestNewCredential(p);
-
-        public Task<RegisteredPublicKeyCredential> MakeNewCredentialAsync(
-            MakeNewCredentialParams p, CancellationToken cancellationToken = default)
-            => Task.FromResult(new RegisteredPublicKeyCredential
-            {
-                Type = PublicKeyCredentialType.PublicKey,
-                Id = RandomNumberGenerator.GetBytes(16),
-                PublicKey = [1],
-                User = p.OriginalOptions.User,
-                AttestationFormat = "none"
-            });
-
-        public AssertionOptions GetAssertionOptions(GetAssertionOptionsParams p) => throw new NotSupportedException();
-
-        public Task<VerifyAssertionResult> MakeAssertionAsync(
-            MakeAssertionParams p, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-    }
+    private AppDbContext NewDb() => _host.Get<IServiceScopeFactory>().CreateScope()
+        .ServiceProvider.GetRequiredService<AppDbContext>();
 }

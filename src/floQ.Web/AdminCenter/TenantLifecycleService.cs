@@ -25,6 +25,7 @@ public class TenantLifecycleService(
     UploadStorage uploads,
     ModuleGateService moduleGate,
     TenantShutoffService tenantShutoff,
+    TenantApprovalService tenantApproval,
     ILogger<TenantLifecycleService> log)
 {
     /// <summary>Von der Löschung abgedeckte tenant-scoped Root-Typen
@@ -112,8 +113,9 @@ public class TenantLifecycleService(
         uploads.DeleteTenantRoot(tenantId);
         moduleGate.Reload();
         tenantShutoff.Reload();
+        tenantApproval.Reload();
 
-        log.LogWarning("Mandant '{Slug}' ({TenantId}) auf AC-Anweisung endgültig gelöscht ({Users} User).",
+        log.LogWarning("Mandant '{Slug}' ({TenantId}) endgültig gelöscht ({Users} User).",
             slug, tenantId, userIds.Count);
         return true;
     }

@@ -113,10 +113,9 @@ builder.Services.Configure<RegistrationOptions>(
     builder.Configuration.GetSection(RegistrationOptions.SectionName));
 builder.Services.AddScoped<IPasskeyService, PasskeyService>();
 
-// E-Mail-Einmalcode als Passkey-Fallback/Recovery. System-SMTP aus
-// Section "SystemMail" (Passwort per ENV); unkonfiguriert loggt Dev den Code.
-builder.Services.Configure<SystemMailOptions>(
-    builder.Configuration.GetSection(SystemMailOptions.SectionName));
+// E-Mail-Einmalcodes (Passkey-Fallback, Bestätigung neuer Adressen) über das
+// Mail-Relay von OPS; ohne OPS-Anbindung loggt Dev den Code.
+builder.Services.AddSingleton<RegistrationLimiter>();
 builder.Services.AddSingleton<SystemMailer>();
 builder.Services.AddScoped<LoginCodeService>();
 
@@ -144,6 +143,7 @@ builder.Services.AddHttpClient(AdminCenterSyncService.HttpClientName);
 builder.Services.AddScoped<AdminCenterClient>();
 builder.Services.AddSingleton<IAdminCenterSyncTrigger, AdminCenterSyncTrigger>();
 builder.Services.AddSingleton<TenantShutoffService>();
+builder.Services.AddSingleton<TenantApprovalService>();
 builder.Services.AddSingleton<ModuleCatalog>();
 builder.Services.AddSingleton<ModuleGateService>();
 builder.Services.AddScoped<TenantLifecycleService>();
@@ -162,7 +162,8 @@ using (var scope = app.Services.CreateScope())
     db.Database.Migrate();
 }
 
-// Shutoff- und Abo-Cache aus der DB laden (Zustand überlebt Neustarts).
+// Freischaltungs-, Shutoff- und Abo-Cache aus der DB laden (Zustand überlebt Neustarts).
+app.Services.GetRequiredService<TenantApprovalService>().Reload();
 app.Services.GetRequiredService<TenantShutoffService>().Reload();
 app.Services.GetRequiredService<ModuleGateService>().Reload();
 
@@ -187,6 +188,9 @@ app.UseTenantResolver();   // muss NACH UseAuthentication, VOR allem mit DbConte
 
 // Shutoff-Gate je Tenant: stillgelegte Mandanten sehen nur die Wartungsseite.
 app.UseTenantShutoff();
+
+// Freischaltungs-Gate: nicht freigeschaltete Mandanten sehen nur /auth/pending.
+app.UseTenantApproval();
 
 // Modul-Gate: nicht abonnierte Modul-Routen → 503 (Basis: lokaler Abo-Cache).
 app.UseModuleGate();

@@ -15,6 +15,10 @@ public class User
     /// <summary>Anzeigename in UI/Mails. In Phase 1 = Email bis User es ändert.</summary>
     public string DisplayName { get; set; } = "";
 
+    /// <summary>null = Adresse noch nicht per Code bestätigt. Erst danach erfährt
+    /// OPS vom Mandanten; bis dahin blockiert das Konto die Adresse nicht.</summary>
+    public DateTime? EmailVerifiedAtUtc { get; set; }
+
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     public DateTime? LastLoginAtUtc { get; set; }
 }

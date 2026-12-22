@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using floQ.Domain.Platform;
 using floQ.Web.Data;
+using floQ.Web.Services.Mail;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -11,7 +12,7 @@ namespace floQ.Web.AdminCenter;
 /// BackgroundService: pullt periodisch den Plattform-Zustand vom
 /// batOSAdminCenter — <b>je Tenant einmal</b>, denn jeder Tenant ist im AC
 /// eine eigene Instanz (ShortName = Tenant-Slug). Je Tenant und Durchgang:
-/// 1. GET /api/global-settings → Shutoff-Zustand des Tenants übernehmen
+/// 1. GET /api/global-settings → Freischaltung und Shutoff-Zustand des Tenants übernehmen
 ///    (Felder am Tenant + <see cref="TenantShutoffService"/>); globale
 ///    Assets nur beim ersten Tenant des Durchgangs (ETag/If-None-Match,
 ///    <see cref="PlatformAsset"/>).
@@ -27,8 +28,8 @@ namespace floQ.Web.AdminCenter;
 ///   denselben Host — und wecken deshalb nur den Loop
 ///   (<see cref="IAdminCenterSyncTrigger"/>). Intervall = reiner Fallback.
 /// - Auto-Discovery: der erste Pull mit einem neuen Slug legt die Instanz
-///   im AC an. Neue Registrierungen stoßen den Loop sofort an
-///   (PasskeyService → RequestSync) und erscheinen damit unmittelbar im AC.
+///   im AC an, und zwar wartend. Den Loop stößt die bestätigte E-Mail-Adresse
+///   an (PendingModel → RequestSync); unbestätigte Konten meldet er nie.
 /// - Fehlertolerant: jeder Schritt und jeder Tenant fängt seine Exceptions
 ///   selbst — ein AC-Ausfall kostet nie Konsistenz, die lokalen Caches
 ///   bleiben gültig.
@@ -39,6 +40,8 @@ public class AdminCenterSyncService(
     IOptions<AdminCenterOptions> options,
     IAdminCenterSyncTrigger trigger,
     TenantShutoffService tenantShutoff,
+    TenantApprovalService tenantApproval,
+    SystemMailer mailer,
     ModuleCatalog catalog,
     ModuleGateService moduleGate,
     ILogger<AdminCenterSyncService> log) : BackgroundService
@@ -85,14 +88,23 @@ public class AdminCenterSyncService(
 
     private sealed record TenantRef(Guid Id, string Slug, string Name);
 
-    private async Task PullAllTenantsAsync(CancellationToken ct)
+    /// <summary>So lange hat ein neues Konto Zeit, seine Adresse zu bestätigen.</summary>
+    private static readonly TimeSpan VerificationPeriod = TimeSpan.FromHours(24);
+
+    /// <summary>Ein Abgleich über alle Mandanten. Öffentlich für die Tests.</summary>
+    public async Task PullAllTenantsAsync(CancellationToken ct)
     {
+        await RemoveExpiredRegistrationsAsync(ct);
+        await PingSystemInstanceAsync(ct);
+
         List<TenantRef> tenants;
         using (var scope = scopeFactory.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             tenants = await db.Tenants
-                .Where(t => t.Slug != "")
+                // Unbestätigte Adressen erfährt OPS nicht.
+                .Where(t => t.Slug != "" && db.UserTenants.Any(ut =>
+                    ut.TenantId == t.Id && ut.User.EmailVerifiedAtUtc != null))
                 .Select(t => new TenantRef(t.Id, t.Slug, t.Name))
                 .ToListAsync(ct);
         }
@@ -127,6 +139,7 @@ public class AdminCenterSyncService(
         using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
         if (!doc.RootElement.TryGetProperty("data", out var data)) return;
 
+        await ProcessApprovalAsync(tenant, data, ct);
         await ProcessShutoffAsync(tenant, data, ct);
 
         // Folgeschritte fangen ihre Fehler selbst — ein kaputter Schritt darf
@@ -159,6 +172,81 @@ public class AdminCenterSyncService(
         catch (Exception ex)
         {
             log.LogWarning(ex, "AdminCenter-Sync: Abo-Sync ({Slug}) fehlgeschlagen — alter Abo-Cache bleibt gültig.", tenant.Slug);
+        }
+    }
+
+    /// <summary>Löscht Konten, deren Adresse nie bestätigt wurde.</summary>
+    private async Task RemoveExpiredRegistrationsAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var scope = scopeFactory.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var lifecycle = scope.ServiceProvider.GetRequiredService<TenantLifecycleService>();
+            var cutoff = DateTime.UtcNow - VerificationPeriod;
+            var slugs = await db.UserTenants
+                .Where(ut => ut.User.EmailVerifiedAtUtc == null && ut.User.CreatedAtUtc < cutoff
+                    && ut.Tenant.ApprovedAtUtc == null)
+                .Select(ut => ut.Tenant.Slug)
+                .ToListAsync(ct);
+            foreach (var slug in slugs)
+                await lifecycle.DeleteTenantAsync(slug, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log.LogWarning(ex, "Aufräumen unbestätigter Registrierungen fehlgeschlagen — nächster Versuch beim nächsten Pull.");
+        }
+    }
+
+    /// <summary>Lebenszeichen der floQ-eigenen Instanz (Absender der Bestätigungsmails).</summary>
+    private async Task PingSystemInstanceAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var http = CreateClient(new TenantRef(Guid.Empty, _options.SystemShortName, "floQ (System)"));
+            using var resp = await http.GetAsync("/api/global-settings", ct);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            log.LogWarning(ex, "OPS nicht erreichbar (System-Instanz).");
+        }
+    }
+
+    /// <summary>Spiegelt die Freischaltung aus OPS. Fehlt das Feld (altes OPS), bleibt
+    /// der Stand — ein neuer Mandant wird nie ohne ausdrückliches true freigegeben.</summary>
+    private async Task ProcessApprovalAsync(TenantRef tenant, JsonElement data, CancellationToken ct)
+    {
+        if (!data.TryGetProperty("approval", out var ap)
+            || !ap.TryGetProperty("approved", out var value)
+            || value.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return;
+        var approved = value.GetBoolean();
+
+        using var scope = scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var row = await db.Tenants.SingleOrDefaultAsync(x => x.Id == tenant.Id, ct);
+        if (row is null || row.ApprovedAtUtc is not null == approved) return;
+
+        row.ApprovedAtUtc = approved ? DateTime.UtcNow : null;
+        await db.SaveChangesAsync(ct);
+        tenantApproval.Reload();
+        log.LogInformation("Mandant '{Slug}': {State}.", tenant.Slug, approved ? "freigeschaltet" : "wartet auf Freischaltung");
+        if (!approved) return;
+
+        var emails = await db.UserTenants.Where(ut => ut.TenantId == tenant.Id).Select(ut => ut.User.Email).ToListAsync(ct);
+        foreach (var email in emails)
+        {
+            try
+            {
+                var url = _options.LoginUrl;
+                await mailer.SendAsync(tenant.Slug, email, "Dein floQ-Konto ist freigeschaltet",
+                    $"<p>Dein Konto ist freigeschaltet, du kannst loslegen.</p><p><a href=\"{url}\">Bei floQ anmelden</a></p>",
+                    $"Dein Konto ist freigeschaltet, du kannst loslegen.\n\nBei floQ anmelden: {url}",
+                    "account-approved", ct);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                log.LogWarning(ex, "Freischaltungs-Mail für '{Slug}' fehlgeschlagen — das Konto ist trotzdem offen.", tenant.Slug);
+            }
         }
     }
 

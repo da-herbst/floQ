@@ -34,9 +34,16 @@ public class AdminCenterOptions
     /// alle Tenant-Instanzen gemeinsam.</summary>
     public string Host { get; set; } = "";
 
+    /// <summary>Instanz-Kennung von floQ selbst in OPS: Absender der Mails an
+    /// Konten, die OPS noch nicht kennt. Als Mandanten-Slug reserviert.</summary>
+    public string SystemShortName { get; set; } = "floq-system";
+
     /// <summary>Intervall zwischen Pulls. Reiner Fallback — Änderungen
     /// kommen primär per AC-Push sofort an.</summary>
     public TimeSpan PullInterval { get; set; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>Anmeldeseite für Links in System-Mails.</summary>
+    public string LoginUrl => $"https://{Host}/auth/login";
 
     public bool IsConfigured =>
         !string.IsNullOrWhiteSpace(BaseUrl)

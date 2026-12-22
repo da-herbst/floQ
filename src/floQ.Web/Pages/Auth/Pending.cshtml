@@ -1,0 +1,61 @@
+@page "/auth/pending"
+@model floQ.Web.Pages.Auth.PendingModel
+@{
+    var heading = Model.EmailVerified ? "Fast geschafft" : "E-Mail bestätigen";
+    ViewData["Title"] = $"{heading} — floq";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    @if (Model.EmailVerified)
+    {
+        <meta http-equiv="refresh" content="60" />
+    }
+    <title>@ViewData["Title"]</title>
+    <link rel="icon" type="image/png" href="~/img/hand-black.png" />
+    <link rel="stylesheet" href="~/css/floq.css" asp-append-version="true" />
+</head>
+<body>
+    <main class="center-page">
+        <div class="auth-shell">
+            <a href="/" class="auth-brand">
+                <img src="~/img/hand-black.png" alt="" />
+                <span>floq</span>
+            </a>
+
+            <h1 class="auth-title">@heading</h1>
+            @if (Model.EmailVerified)
+            {
+                <p class="auth-lead">Dein Konto wartet auf Freischaltung. Sobald es so weit ist, bekommst du eine Mail an @Model.Email.</p>
+            }
+            else
+            {
+                <p class="auth-lead">Wir haben einen Code an @Model.Email geschickt. Danach schalten wir dein Konto frei.</p>
+
+                <form id="verify-form" class="auth-form" novalidate>
+                    <div class="field">
+                        <label for="code">Bestätigungscode</label>
+                        <input type="text" name="code" id="code" inputmode="numeric" pattern="[0-9]{6}"
+                               maxlength="6" placeholder="6-stelliger Code" autocomplete="one-time-code" />
+                    </div>
+                    <button class="btn btn-primary" type="submit">Bestätigen</button>
+                </form>
+
+                <div id="status" class="auth-status" role="status" aria-live="polite"></div>
+
+                <p class="auth-alt" style="margin-top:32px"><a href="#" id="code-resend">Neuen Code anfordern</a></p>
+            }
+            <p class="auth-alt" style="margin-top:@(Model.EmailVerified ? "52px" : "12px")"><a href="/auth/logout">Abmelden</a></p>
+        </div>
+    </main>
+
+    @if (!Model.EmailVerified)
+    {
+    <script src="~/js/webauthn.js" asp-append-version="true"></script>
+    <script src="~/js/verify-email.js" asp-append-version="true"></script>
+    }
+</body>
+</html>

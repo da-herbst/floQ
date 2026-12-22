@@ -1,66 +1,52 @@
-using MailKit.Security;
+using floQ.Web.AdminCenter;
 using Microsoft.Extensions.Options;
-using MimeKit;
 
 namespace floQ.Web.Services.Mail;
 
 /// <summary>
-/// Zentraler floQ-Absender für System-Mails (Login-Codes, später
-/// Plattform-Benachrichtigungen). Bewusst getrennt vom
-/// <see cref="EmailSender"/>: der verschickt White-Label über den SMTP des
-/// TENANTS — System-Mails kommen von floQ selbst und brauchen einen
-/// eigenen, per Deploy konfigurierten Account.
+/// System-Mails von floQ selbst (Codes, Freischaltung) über das Mail-Relay von
+/// OPS (POST /api/system-mail). Den Absender bestimmt OPS, floQ braucht keine
+/// eigenen SMTP-Zugangsdaten. Bewusst getrennt vom <see cref="EmailSender"/>:
+/// der verschickt White-Label über den SMTP des TENANTS.
 /// </summary>
-public class SystemMailOptions
-{
-    public const string SectionName = "SystemMail";
-
-    public string Host { get; set; } = "";
-    public int Port { get; set; } = 587;
-    public string UserName { get; set; } = "";
-    /// <summary>Kommt per ENV/Deploy-Secret (SystemMail__Password), nie aus appsettings.</summary>
-    public string Password { get; set; } = "";
-    public string Sender { get; set; } = "";
-    public string SenderDisplayName { get; set; } = "floQ";
-
-    public bool IsConfigured =>
-        !string.IsNullOrWhiteSpace(Host)
-        && !string.IsNullOrWhiteSpace(Sender);
-}
-
 public class SystemMailer(
-    IOptions<SystemMailOptions> options,
+    IHttpClientFactory httpFactory,
+    IOptions<AdminCenterOptions> options,
     ILogger<SystemMailer> log)
 {
-    private readonly SystemMailOptions _options = options.Value;
+    private readonly AdminCenterOptions _options = options.Value;
 
     public bool IsConfigured => _options.IsConfigured;
+
+    /// <summary>Instanz-Kennung für Mails an Konten, die OPS noch nicht kennt
+    /// (E-Mail-Bestätigung). Alle anderen Mails laufen unter dem Mandanten-Slug.</summary>
+    public string SystemShortName => _options.SystemShortName;
 
     /// <summary>Wirft bei fehlender Konfiguration bzw. Zustellfehler —
     /// der Aufrufer entscheidet, was das für seinen Flow bedeutet.</summary>
     public async Task SendAsync(
-        string toEmail, string subject, string htmlBody, string textBody, CancellationToken ct)
+        string shortName, string toEmail, string subject, string htmlBody, string textBody, string tag, CancellationToken ct)
     {
         if (!IsConfigured)
-            throw new InvalidOperationException("System-SMTP ist nicht konfiguriert (Section 'SystemMail').");
+            throw new InvalidOperationException("OPS ist nicht konfiguriert (Section 'AdminCenter') — keine System-Mails möglich.");
 
-        var message = new MimeMessage();
-        message.From.Add(new MailboxAddress(_options.SenderDisplayName, _options.Sender));
-        message.To.Add(MailboxAddress.Parse(toEmail));
-        message.Subject = subject;
-        message.Body = new BodyBuilder { HtmlBody = htmlBody, TextBody = textBody }.ToMessageBody();
+        var http = httpFactory.CreateClient(AdminCenterSyncService.HttpClientName);
+        http.Timeout = TimeSpan.FromSeconds(15);
+        using var req = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(_options.BaseUrl), "/api/system-mail"));
+        req.Headers.Add("X-Platform-Key", _options.PlatformKey);
+        req.Headers.Add("X-Instance-ShortName", shortName);
+        if (!string.IsNullOrWhiteSpace(_options.Host))
+            req.Headers.Add("X-Instance-Host", _options.Host);
+        req.Content = JsonContent.Create(new
+        {
+            to = toEmail, subject, htmlBody, textBody, messageGuid = Guid.NewGuid(), tag,
+        });
 
-        using var client = new MailKit.Net.Smtp.SmtpClient();
-        client.AuthenticationMechanisms.Remove("NTLM");
-        client.AuthenticationMechanisms.Remove("GSSAPI");
-        // Port 465 = implizites SSL, sonst STARTTLS (587) — wie EmailSender.
-        var secureOption = _options.Port == 465 ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls;
-        await client.ConnectAsync(_options.Host, _options.Port, secureOption, ct);
-        if (!string.IsNullOrEmpty(_options.UserName))
-            await client.AuthenticateAsync(_options.UserName, _options.Password, ct);
-        await client.SendAsync(message, ct);
-        await client.DisconnectAsync(true, ct);
+        using var resp = await http.SendAsync(req, ct);
+        if (!resp.IsSuccessStatusCode)
+            throw new HttpRequestException(
+                $"OPS-Mail-Relay antwortet {(int)resp.StatusCode}: {await resp.Content.ReadAsStringAsync(ct)}");
 
-        log.LogInformation("System-Mail an {Email} gesendet: {Subject}", toEmail, subject);
+        log.LogInformation("System-Mail '{Tag}' an OPS übergeben ({ShortName}).", tag, shortName);
     }
 }

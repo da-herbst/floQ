@@ -26,14 +26,18 @@ namespace floQ.Web.Auth;
 /// User-Provisioning:
 /// - Erst der erfolgreiche Complete-Register-Aufruf legt in einer Transaktion
 ///   User, Default-Tenant, UserTenant, Layouts, leeres CompanyProfile und Passkey an.
-///   Der Tenant bekommt dabei seinen Slug (= AC-ShortName) und der
-///   AdminCenter-Sync wird sofort angestoßen — der neue Abonnent erscheint
-///   damit unmittelbar als Instanz im AC (Auto-Discovery).
+///   Der Tenant bekommt dabei seinen Slug (= OPS-ShortName) und ist gesperrt.
+/// - Danach bestätigt der User seine Adresse per Code; erst dann meldet der Sync
+///   den Mandanten an OPS, wo er freigeschaltet oder abgelehnt wird.
 /// </summary>
 public class PasskeyService(
     IFido2 fido2,
     AppDbContext db,
     IOptions<RegistrationOptions> registration,
+    IOptions<AdminCenterOptions> opsOptions,
+    TenantLifecycleService lifecycle,
+    TenantApprovalService approval,
+    IWebHostEnvironment env,
     IAdminCenterSyncTrigger acSyncTrigger) : IPasskeyService
 {
     public async Task<CredentialCreateOptions> BeginRegistrationAsync(
@@ -125,6 +129,9 @@ public class PasskeyService(
                 !await db.PasskeyCredentials.AnyAsync(p => p.CredentialId == args.CredentialId, innerCt)
         }, ct);
 
+        if (currentUserId is null)
+            await RemoveUnverifiedAsync(originalOptions.User.Name, ct);
+
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
         if (currentUserId is null)
@@ -151,10 +158,12 @@ public class PasskeyService(
         }
         await tx.CommitAsync(ct);
 
-        // Neuer Abonnent → AC-Sync sofort anstoßen, damit die Instanz per
-        // Auto-Discovery unmittelbar im AdminCenter erscheint.
-        if (currentUserId is null)
+        // OPS erfährt erst nach der E-Mail-Bestätigung vom Mandanten (PendingModel).
+        if (currentUserId is null && AutoApprove)
+        {
+            approval.Reload();
             acSyncTrigger.RequestSync();
+        }
 
         return userId;
     }
@@ -164,20 +173,18 @@ public class PasskeyService(
     private async Task ProvisionAccountAsync(Guid userId, Fido2User newUser, CancellationToken ct)
     {
         var email = newUser.Name;
+        DateTime? autoApproved = AutoApprove ? DateTime.UtcNow : null;
 
-        // Leere Alt-Einträge aus abgebrochenen Registrierungen machen die Mail frei.
-        await db.Users
-            .Where(u => u.Email == email
-                && !db.UserTenants.Any(ut => ut.UserId == u.Id)
-                && !db.PasskeyCredentials.Any(p => p.UserId == u.Id))
-            .ExecuteDeleteAsync(ct);
-
-        db.Users.Add(new User { Id = userId, Email = email, DisplayName = newUser.DisplayName });
+        db.Users.Add(new User
+        {
+            Id = userId, Email = email, DisplayName = newUser.DisplayName, EmailVerifiedAtUtc = autoApproved
+        });
 
         var tenant = new Tenant
         {
             Name = email,
-            Slug = await GenerateUniqueSlugAsync(email, ct)
+            Slug = await GenerateUniqueSlugAsync(email, ct),
+            ApprovedAtUtc = autoApproved
         };
         db.Tenants.Add(tenant);
 
@@ -208,17 +215,37 @@ public class PasskeyService(
             throw new InvalidOperationException("Die Registrierung ist derzeit geschlossen.");
     }
 
-    /// <summary>Ein Konto mit Mandant oder Passkey ist vergeben — auch wenn seine
-    /// Passkeys widerrufen wurden (Support-Rettung): der Weg zurück führt dann
-    /// ausschließlich über den E-Mail-Code, nie über die Registrierung.</summary>
+    private bool AutoApprove => env.IsDevelopment() && registration.Value.AutoApproveInDevelopment;
+
+    /// <summary>Eine bestätigte oder freigeschaltete Adresse ist vergeben — auch wenn
+    /// ihre Passkeys widerrufen wurden (Support-Rettung): der Weg zurück führt dann
+    /// ausschließlich über den E-Mail-Code, nie über die Registrierung. Eine nie
+    /// bestätigte Adresse bleibt frei, sonst könnte jeder fremde Adressen blockieren.</summary>
     private async Task EnsureEmailAvailableAsync(string email, CancellationToken ct)
     {
         var taken = await db.Users.AnyAsync(u => u.Email == email
-            && (db.UserTenants.Any(ut => ut.UserId == u.Id)
-                || db.PasskeyCredentials.Any(p => p.UserId == u.Id)), ct);
+            && (u.EmailVerifiedAtUtc != null
+                || db.UserTenants.Any(ut => ut.UserId == u.Id && ut.Tenant.ApprovedAtUtc != null)), ct);
         if (taken)
             throw new InvalidOperationException(
                 "Mit dieser Adresse ist keine Registrierung möglich. Wenn du schon ein Konto hast, melde dich bitte an.");
+    }
+
+    /// <summary>Räumt ein nie bestätigtes Konto derselben Adresse weg, samt Mandant.
+    /// Vorher muss <see cref="EnsureEmailAvailableAsync"/> gelaufen sein.</summary>
+    private async Task RemoveUnverifiedAsync(string email, CancellationToken ct)
+    {
+        var slugs = await db.UserTenants
+            .Where(ut => ut.User.Email == email && ut.User.EmailVerifiedAtUtc == null && ut.Tenant.ApprovedAtUtc == null)
+            .Select(ut => ut.Tenant.Slug)
+            .ToListAsync(ct);
+        foreach (var slug in slugs)
+            await lifecycle.DeleteTenantAsync(slug, ct);
+
+        // Einträge ohne Mandant aus abgebrochenen Registrierungen (vor 12/2026).
+        await db.Users
+            .Where(u => u.Email == email && u.EmailVerifiedAtUtc == null && !db.UserTenants.Any(ut => ut.UserId == u.Id))
+            .ExecuteDeleteAsync(ct);
     }
 
     public async Task<AssertionOptions> BeginLoginAsync(string? email, CancellationToken ct)
@@ -288,7 +315,7 @@ public class PasskeyService(
     {
         var baseSlug = TenantSlug.FromEmail(email);
         var candidate = baseSlug;
-        for (var suffix = 2; await db.Tenants.AnyAsync(t => t.Slug == candidate, ct); suffix++)
+        for (var suffix = 2; candidate == opsOptions.Value.SystemShortName || await db.Tenants.AnyAsync(t => t.Slug == candidate, ct); suffix++)
             candidate = TenantSlug.WithSuffix(baseSlug, suffix);
         return candidate;
     }

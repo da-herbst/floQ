@@ -31,5 +31,9 @@ public class Tenant
     /// <summary>Roh-Timestamp aus dem AC (ISO-8601-String, wie geliefert).</summary>
     public string ShutoffAt { get; set; } = "";
 
+    /// <summary>Von OPS freigeschaltet. null = Mandant ist gesperrt und sieht
+    /// nur die Warteseite. Gespiegelt wie die Shutoff-Felder.</summary>
+    public DateTime? ApprovedAtUtc { get; set; }
+
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }

@@ -11,4 +11,8 @@ public class RegistrationOptions
     public const string SectionName = "Registration";
 
     public bool Enabled { get; set; }
+
+    /// <summary>Nur Development ohne OPS: neue Konten gelten sofort als bestätigt
+    /// und freigeschaltet. In Production wirkungslos.</summary>
+    public bool AutoApproveInDevelopment { get; set; }
 }
