@@ -144,9 +144,9 @@
         <div @BlockAttrs(MinimalLayout.Logo)><img class="min-logo" src="@Model.LogoDataUri" alt="" /></div>
     }
     <div @BlockAttrs("Title", layout.TitleFontSize(title))><h1 class="min-title" style="line-height:@(Num(layout.Block("Title").FontSize!.Value))pt">@titlePrefix@T(titleKey)</h1></div>
-    <div @BlockAttrs("Number")><span class="min-accent">
-        @if (string.IsNullOrWhiteSpace(doc.Number)) { <text>Entwurf</text> } else { @T("NumberPrefix")<text>&#32;@doc.Number</text> }
-    </span></div>
+    <div @BlockAttrs("Number")><span class="min-accent @(Model.ProvisionalNumber != null ? "is-provisional" : "")">
+        @T("NumberPrefix")<text>&#32;@(Model.ProvisionalNumber ?? doc.Number)</text>
+    </span>@if (Model.ProvisionalNumber != null) { <div class="min-draft">Entwurf</div> }</div>
     <div @BlockAttrs("Date")>@Date(ViennaTime.ToVienna(doc.Date))</div>
     <div @BlockAttrs("Meta")>
         @if (Model.ServicePeriodDisplay != null) { <div>@T("PeriodPrefix") @Model.ServicePeriodDisplay</div> }

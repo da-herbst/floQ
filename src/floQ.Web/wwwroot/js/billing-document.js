@@ -446,6 +446,7 @@
         $('docTypeName').textContent = detail.typeName;
         $('docNumber').textContent = detail.number || '';
         $('asideNumber').textContent = detail.number || '–';
+        $('asideNumber').classList.remove('is-provisional');
         $('asideGross').textContent = floqFmt.money(detail.gross);
         hFill($('asideStatus'), floqStatusEl(detail.status));
 
@@ -465,7 +466,12 @@
             else $('btnSaveAsCustomer').hidden = true;
             try {
                 const peek = await floqApi.get(`/api/v1/documents/peek-number/${detail.type}`);
-                hFill($('docSub'), [document.createTextNode(`Entwurf — Nummer beim Abschluss: ${peek.number} `),
+                // Voraussichtliche Nummer: kursiv, vergeben wird sie erst beim Abschließen.
+                if (!detail.number) {
+                    $('asideNumber').textContent = peek.number;
+                    $('asideNumber').classList.add('is-provisional');
+                }
+                hFill($('docSub'), ['Entwurf — Nummer beim Abschluss: ', h('em', {}, peek.number), ' ',
                     h('a', { class: 'btn-text', href: '/Settings/Numbers' }, 'ändern')]);
             } catch { $('docSub').textContent = 'Entwurf'; }
         } else {

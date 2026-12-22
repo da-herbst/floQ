@@ -172,3 +172,6 @@
 
 /* Bezeichnung unter dem Artikel (mehrzeilig). */
 .entry-details { font-size: 0.9em; padding-top: 0.6mm; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* Entwurf: voraussichtliche Nummer, noch nicht vergeben. */
+.doc-number-provisional { font-weight: 400; font-style: italic; white-space: nowrap; }

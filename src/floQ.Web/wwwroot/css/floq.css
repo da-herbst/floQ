@@ -432,6 +432,8 @@ a.kpi:hover .kpi-value { color: #000; }
 .meta-list { display: flex; flex-direction: column; gap: 10px; padding: 16px 0; }
 .meta-row { display: flex; justify-content: space-between; font-size: 13.5px; color: var(--ink-2); }
 .meta-row .meta-value { font-family: var(--font-mono); font-size: 13px; color: var(--ink); }
+/* Voraussichtliche Belegnummer eines Entwurfs: noch nicht vergeben. */
+.meta-row .meta-value.is-provisional { font-style: italic; color: var(--muted); }
 
 /* Aside-Detailzeilen: Versand-Historie, Zahlungen, Hinweise. */
 .dist-item { padding: 14px 0; border-bottom: 1px solid var(--line); }

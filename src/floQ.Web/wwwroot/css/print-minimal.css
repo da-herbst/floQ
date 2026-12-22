@@ -21,6 +21,9 @@
     color: var(--min-ink);
 }
 .min-accent { color: var(--min-accent); font-weight: 700; }
+/* Entwurf: voraussichtliche Nummer, noch nicht vergeben. */
+.min-accent.is-provisional { font-weight: 300; font-style: italic; }
+.min-draft { color: var(--min-accent); font-weight: 300; font-style: italic; font-size: 0.85em; }
 
 /* Seitenrahmen: thead/tfoot sind leere Abstandhalter, die sich auf jeder Seite
    wiederholen (Kopfrand bzw. Fuß-Zone). Der Fuß selbst ist fixed und erscheint so

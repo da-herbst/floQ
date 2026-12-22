@@ -98,7 +98,7 @@
             <table>
                 <tr>
                     <td class="meta-label">Nummer</td>
-                    <td class="meta-value">@(string.IsNullOrWhiteSpace(Model.Document.Number) ? "Entwurf" : Model.Document.Number)</td>
+                    <td class="meta-value">@if (Model.ProvisionalNumber != null) { <em class="doc-number-provisional">@Model.ProvisionalNumber (Entwurf)</em> } else { @Model.Document.Number }</td>
                 </tr>
                 @if (Model.IsVisible("DocDate"))
                 {

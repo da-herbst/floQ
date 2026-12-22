@@ -2,6 +2,7 @@ using floQ.Domain.Billing;
 using floQ.Domain.Settings;
 using floQ.Web.Data;
 using floQ.Web.Services.Pdf;
+using floQ.Web.Services.Documents;
 using floQ.Web.Services.Storage;
 using floQ.Web.Services.Time;
 using floQ.Web.Tenancy;
@@ -25,13 +26,23 @@ namespace floQ.Web.Pages.Print;
 /// siehe <see cref="InternalRenderRequirement"/>.
 /// </summary>
 [Authorize(Policy = InternalRenderRequirement.PolicyName)]
-public class BillingDocumentModel(AppDbContext db, ITenantContext tenantContext, LogoStorage logos) : PageModel
+public class BillingDocumentModel(AppDbContext db, ITenantContext tenantContext, LogoStorage logos, IDocumentEngine engine) : PageModel
 {
     [BindProperty(SupportsGet = true)]
     public int Id { get; set; }
 
     public Document Document { get; set; } = default!;
     public string DocumentTypeName { get; set; } = string.Empty;
+
+    /// <summary>Nur beim Entwurf ohne Nummer: die Nummer, die er beim Abschluss nach jetzigem
+    /// Stand bekäme. Reine Anzeige — vergeben wird sie erst beim Abschließen.</summary>
+    public string? ProvisionalNumber { get; private set; }
+
+    private async Task LoadProvisionalNumberAsync()
+    {
+        if (string.IsNullOrWhiteSpace(Document.Number))
+            ProvisionalNumber = (await engine.PeekNextNumberAsync(DocType(Document))).Number;
+    }
 
     /// <summary>Effektiver Steuerbefreiungs-Hinweis, Kaskade: Beleg-Wortlaut →
     /// (nur Kleinunternehmer) CompanyProfile.TaxExemptionText → Builtin-Default je Modus.</summary>
@@ -108,6 +119,7 @@ public class BillingDocumentModel(AppDbContext db, ITenantContext tenantContext,
             ReverseChargeMode = OwnCompany?.IsSmallBusiness == true ? ReverseChargeMode.SmallBusiness : ReverseChargeMode.None
         };
         DocumentTypeName = TypeName(Document);
+        await LoadProvisionalNumberAsync();
         ServicePeriodDisplay = FormatPeriod(ViennaTime.ToUtc(ViennaTime.Today.AddDays(-14)), Document.Date);
         RecipientName = "Name deines Kunden";
         RecipientAddress = "Straße und Hausnummer";
@@ -193,6 +205,7 @@ public class BillingDocumentModel(AppDbContext db, ITenantContext tenantContext,
         if (doc is null) return NotFound();
         Document = doc;
         DocumentTypeName = TypeName(doc);
+        await LoadProvisionalNumberAsync();
 
         Entries = await db.DocumentEntries.AsNoTracking()
             .Where(e => e.DocumentId == Id)
