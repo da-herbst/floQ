@@ -16,7 +16,7 @@
 - **Server-Inspektion**: Read-only Befehle auf dem Hetzner-Server (`ssh root@46.62.224.113 "..."` mit lesenden Befehlen — `docker ps`, `docker logs`, `cat`, `ls`, `psql -c "SELECT ..."`) sind ohne Freigabe erlaubt. Schreibende/destruktive Aktionen (`docker rm`, `rm`, `UPDATE/INSERT/DELETE`, `compose up/down`, Caddyfile-Edit) brauchen explizite Freigabe.
 - **Eiserne Regel — GitHub ist Source of Truth für Live**: Was nicht auf `origin/main` liegt, darf nicht auf floq.at laufen. Es gibt keinen Live-Stand, der nicht im Git nachvollziehbar ist.
 - **Git-Standardprozedere**: Claude commitet selbständig, sobald eine logische Einheit fertig ist (saubere Gliederung, aussagekräftige Messages, deutsch). Änderungen an `CLAUDE.md` sind IMMER ein separater Commit.
-- **Push & Deploy nur auf explizite Anweisung**: Claude pusht und deployt nicht von selbst. Auf explizites „push" oder „deploy" durch David führt Claude `scripts/deploy.sh` aus (Deploy zieht Push immer mit — beides in einem Rutsch). Der Entwickler kann denselben Befehl jederzeit selbst aus Rider auslösen.
+- **Push & Deploy nur auf explizite Anweisung**: Claude pusht und deployt nicht von selbst. Auf explizites „push" oder „deploy" durch David pusht Claude auf `main` — GitHub Actions baut, testet und deployt danach automatisch (Push auf `main` = Deploy). Der Entwickler kann alternativ jederzeit `scripts/deploy.sh` aus Rider auslösen.
 
 ## Architektur-Prinzipien
 
@@ -46,7 +46,7 @@
 
 - **Server**: Hetzner Helsinki, `ubuntu-8gb-hel1-1` (46.62.224.113), Docker bereits aktiv (Co-Tenant: `dlvr`)
 - **Domain**: floq.at
-- **Deploy**: noch nicht eingerichtet — kommt später
+- **Deploy**: Push auf `main` → GitHub Actions (`.github/workflows/ci.yml`, Job „Deploy floq.at"). Einmal-Setup: `scripts/setup-ci-deploy.sh`. Von Hand: `scripts/deploy.sh`
 
 ## Beziehung zu batOS
 
